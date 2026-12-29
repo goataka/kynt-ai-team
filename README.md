@@ -7,8 +7,7 @@
 
 ## 今の状態
 
-PRごとの手順を確かめるスクリプトと道具、意思決定の記録を写す時の一致の確かめがあります。文書はまだ kynt-ai にあり、移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
-移すのは、このリポジトリの main が下の「守り」で守られた後です。
+意思決定の記録（0001 からの写しと、0055 からの記録）と、PRごとの手順を確かめるスクリプトと道具があります。開発の手順や役割などの文書はまだ kynt-ai にあり、移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
 
 ## 見る所
 
@@ -18,7 +17,7 @@ PRごとの手順を確かめるスクリプトと道具、意思決定の記録
 | 開発の進め方とスプリント | [開発の手順](https://github.com/goataka/kynt-ai/blob/main/docs/process.md)（チームの動き方の部分を移す予定） |
 | 毎日の作業、使用量、完了と未完了 | [日次レポート](https://github.com/goataka/kynt-ai/blob/reports/daily-report.md)（自動） |
 | 今の状況、スプリントの目標 | [状況の要約](https://github.com/goataka/kynt-ai/blob/reports/status-digest.md)（自動） |
-| 決めたこと | [意思決定の記録](https://github.com/goataka/kynt-ai/tree/main/docs/records/decisions)（オーナーの答え、2026-12-29 19:55「統制はteamに。」により、ここへ移す予定。移すことの決定は、オーナーの承認を受けてから。書き方と一覧は[記録の一覧](docs/records/README.md)） |
+| 決めたこと | [意思決定の記録](docs/records/README.md)。ここに置くことは、[0055](docs/records/decisions/0055-governance-in-team-repo.md) でオーナーが承認した |
 | AIが守る決まり | [Agent.md](https://github.com/goataka/kynt-ai/blob/main/Agent.md) と、このリポジトリの [Agent.md](Agent.md) |
 
 ## 守り
@@ -31,6 +30,6 @@ PRごとの手順を確かめるスクリプトと道具、意思決定の記録
 - 書式、リンク、個人情報らしい文字列、秘密の検出を、PRごとに確かめる。作業記録の前の行を変えていないことと、時刻が先でないことも見る
 - 意思決定の記録を写す時は、[元のファイルの SHA-256 の一覧](docs/records/decisions-origin.sha256)と、[確かめ](scripts/check-decisions-origin.mjs)で、一字も違わないことをPRごとに確かめる
 - PRごとの手順の確かめ（[scripts/](scripts/)）は、このリポジトリに置く。PRの確かめは、PRの先（main）の版で動くので、PRの中で変えても、そのPRには効かない
-- kynt-ai は、ここの main に入った版を、コミットで固定して使う（替える途中。済むまでは、kynt-ai に同じスクリプトがある）
+- kynt-ai は、ここの main に入った版を、コミットで固定して使う。固定したコミットがここの main にあることは、kynt-ai の CI が確かめる
 
 このリポジトリは公開です。個人情報、機密情報、秘密を入れません。
