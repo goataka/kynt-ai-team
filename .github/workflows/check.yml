@@ -1,0 +1,65 @@
+name: Check
+
+# 文書とワークフローの書式、リンク、個人情報らしい文字列、秘密、追記だけの記録を確かめる
+# スクリプトと道具の版は写さず、公開している kynt-ai の main のものを使う。片方だけが古くなるのを防ぐため
+# アクションは、すり替えられても動かないよう、コミットに固定する
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: team
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: goataka/kynt-ai
+          ref: main
+          path: kynt-ai
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: kynt-ai/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: kynt-ai/.nvmrc
+      - run: pnpm install --frozen-lockfile
+        working-directory: kynt-ai
+      - name: 書式と秘密
+        working-directory: kynt-ai
+        run: |
+          set -euo pipefail
+          pnpm exec prettier --config .prettierrc.json --check "../team/**/*.{yml,yaml,json}"
+          pnpm exec markdownlint --dot --ignore ../team/CLAUDE.md "../team/**/*.md"
+          pnpm exec secretlint --secretlintrc .secretlintrc.json "../team/**/*"
+      - name: リンクと個人情報らしい文字列
+        working-directory: team
+        run: |
+          set -euo pipefail
+          node ../kynt-ai/scripts/check-doc-links.mjs
+          node ../kynt-ai/scripts/check-personal-info.mjs
+      - name: 作業記録の前の行を変えていないことと、時刻
+        if: github.event_name == 'pull_request'
+        working-directory: team
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          node ../kynt-ai/scripts/check-append-only.mjs "$BASE_SHA"
+          node ../kynt-ai/scripts/check-record-times.mjs "$BASE_SHA" "$HEAD_SHA"
