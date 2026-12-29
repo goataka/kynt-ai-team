@@ -18,7 +18,7 @@ PRごとの手順を確かめるスクリプトと道具、意思決定の記録
 | 開発の進め方とスプリント | [開発の手順](https://github.com/goataka/kynt-ai/blob/main/docs/process.md)（チームの動き方の部分を移す予定） |
 | 毎日の作業、使用量、完了と未完了 | [日次レポート](https://github.com/goataka/kynt-ai/blob/reports/daily-report.md)（自動） |
 | 今の状況、スプリントの目標 | [状況の要約](https://github.com/goataka/kynt-ai/blob/reports/status-digest.md)（自動） |
-| 決めたこと | [意思決定の記録](https://github.com/goataka/kynt-ai/tree/main/docs/records/decisions)（オーナーの答え、2026-12-29 19:55「統制はteamに。」により、ここへ移す予定。移すことの決定は、オーナーの承認を受けてから） |
+| 決めたこと | [意思決定の記録](https://github.com/goataka/kynt-ai/tree/main/docs/records/decisions)（オーナーの答え、2026-12-29 19:55「統制はteamに。」により、ここへ移す予定。移すことの決定は、オーナーの承認を受けてから。書き方と一覧は[記録の一覧](docs/records/README.md)） |
 | AIが守る決まり | [Agent.md](https://github.com/goataka/kynt-ai/blob/main/Agent.md) と、このリポジトリの [Agent.md](Agent.md) |
 
 ## 守り
