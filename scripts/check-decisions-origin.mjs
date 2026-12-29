@@ -1,7 +1,7 @@
 // kynt-ai から写す意思決定の記録が、元のファイルと一字も違わないことを確かめる
 // 使い方：node scripts/check-decisions-origin.mjs <kynt-ai を取り出した場所>
-//         node scripts/check-decisions-origin.mjs --write <kynt-ai を取り出した場所>（一覧を作る。移す前に1回だけ使う）
-// 見ること：一覧（docs/records/decisions-origin.sha256）の SHA-256 が kynt-ai の元のファイルと同じで、抜けが無い。写したものがあれば、全部そろい、一覧と同じ
+//         node scripts/check-decisions-origin.mjs --write <kynt-ai を取り出した場所>（一覧と、docs/records/README.md の表を作る。移す前に1回だけ使う）
+// 見ること：一覧（docs/records/decisions-origin.sha256）の SHA-256 が kynt-ai の元のファイルと同じで、抜けが無い。写したものか、0055 からの記録があれば、写しが全部そろい、一覧と同じ。docs/records/README.md の表が一覧と同じ
 // わけ：オーナーの言葉（2026-12-12）「過去の決定済みの記録を変更してはダメです。」と、答え（2026-12-29 19:55）「統制はteamに。」の両方を守る
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -12,6 +12,7 @@ import { isMain } from "./is-main.mjs";
 
 export const decisionsDir = "docs/records/decisions";
 export const originPath = "docs/records/decisions-origin.sha256";
+export const indexPath = "docs/records/README.md";
 /** 移す記録の最後の番号。0055 からは、はじめからこのリポジトリに置く */
 export const lastNumber = 54;
 
@@ -31,6 +32,44 @@ export function hashesIn(dir) {
       ]),
   );
 }
+
+/** 0055 からの記録があるか。写すことの決定（0055）は写しと一緒に入るので、これがあれば写しも要る */
+export const hasNewRecord = (dir) =>
+  existsSync(dir) &&
+  readdirSync(dir).some(
+    (name) =>
+      /^\d{4}-.+\.md$/.test(name) && Number(name.slice(0, 4)) > lastNumber,
+  );
+
+/** 移す記録の表。リンクは、一覧を作ったコミットの元のファイルへ張る。写しの中の相対リンクは、ここでは行き先が無いため */
+export const indexTable = (commit, titles) =>
+  [
+    "| 番号 | 記録（元のファイル） |",
+    "| --- | --- |",
+    ...Object.entries(titles).map(
+      ([name, title]) =>
+        `| ${name.slice(0, 4)} | [${title}](https://github.com/goataka/kynt-ai/blob/${commit}/${decisionsDir}/${name}) |`,
+    ),
+  ].join("\n");
+
+const tablePattern =
+  /(<!-- 移す記録の表：始まり -->\n\n)[\s\S]*?(\n\n<!-- 移す記録の表：終わり -->)/;
+
+/** 案内の文書の、表の所だけを替える。印が無ければ止める */
+export function withTable(text, table) {
+  if (!tablePattern.test(text))
+    throw new Error(`${indexPath} に、移す記録の表の印がありません`);
+  return text.replace(tablePattern, (_, start, end) => start + table + end);
+}
+
+const titlesIn = (dir, names) =>
+  Object.fromEntries(
+    names.map((name) => [
+      name,
+      /^# \d{4} (.+)$/m.exec(readFileSync(join(dir, name), "utf8"))?.[1] ??
+        name,
+    ]),
+  );
 
 const differences = (listed, found, where) => [
   ...Object.keys(listed)
@@ -65,13 +104,13 @@ export function parseList(text) {
   return listed;
 }
 
-/** listed は一覧、original は kynt-ai の元のファイル、copied はここに写したもの */
-export function originProblems({ listed, original, copied }) {
+/** listed は一覧、original は kynt-ai の元のファイル、copied はここに写したもの、started は 0055 からの記録があるか */
+export function originProblems({ listed, original, copied, started = false }) {
   return [
     ...(Object.keys(listed).length === 0 ? ["一覧が空です"] : []),
     ...differences(listed, original, "kynt-ai の元の場所"),
-    // まだ1つも写していない間は、写しは見ない。1つでもあれば、全部そろっていることを求める
-    ...(Object.keys(copied).length === 0
+    // まだ1つも写していない間は、写しは見ない。1つでもあるか、0055 からの記録があれば、全部そろっていることを求める
+    ...(Object.keys(copied).length === 0 && !started
       ? []
       : differences(listed, copied, "このリポジトリ")),
   ];
@@ -92,10 +131,36 @@ if (isMain(import.meta.url)) {
       maxBuffer: execMaxBuffer,
     }).trim();
     writeFileSync(originPath, listText(commit, original));
+    writeFileSync(
+      indexPath,
+      withTable(
+        readFileSync(indexPath, "utf8"),
+        indexTable(
+          commit,
+          titlesIn(join(kyntAi, decisionsDir), Object.keys(original)),
+        ),
+      ),
+    );
   }
-  const listed = parseList(readFileSync(originPath, "utf8"));
+  const list = readFileSync(originPath, "utf8");
+  const listed = parseList(list);
   const copied = hashesIn(decisionsDir);
-  const problems = originProblems({ listed, original, copied });
+  const problems = originProblems({
+    listed,
+    original,
+    copied,
+    started: hasNewRecord(decisionsDir),
+  });
+  const index = readFileSync(indexPath, "utf8");
+  const table = indexTable(
+    /[0-9a-f]{40}/.exec(list)?.[0],
+    titlesIn(
+      join(kyntAi, decisionsDir),
+      Object.keys(listed).filter((name) => name in original),
+    ),
+  );
+  if (withTable(index, table) !== index)
+    problems.push(`${indexPath} の表が、一覧と元の記録の名前に合いません`);
   if (problems.length > 0) {
     console.error(
       `写した意思決定の記録の確かめで、違いが見つかりました：\n${problems.map((p) => `- ${p}`).join("\n")}`,
