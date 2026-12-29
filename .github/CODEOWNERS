@@ -1,0 +1,9 @@
+# 意思決定の記録のフォルダと、このファイル自体だけ、オーナーの承認が要る。kynt-ai の CODEOWNERS と同じ
+# 今はこのリポジトリに意思決定の記録を置いていない。置かずに守りだけがあるのは、「PRの記録」の確かめが、
+# このフォルダだけを変える承認のPRに、レビューの代わりにオーナーの承認を求める作りだから。守りが無いと、どちらも無しでマージできる
+# 根拠：kynt-ai の docs/records/decisions/0041-owner-approval-for-decisions-folder.md
+# 根拠：kynt-ai の docs/records/decisions/0042-codeowners-under-owner-approval.md
+/docs/records/decisions/ @goataka
+
+# 承認の対象を承認なしで外せないよう、このファイル自体もオーナーの承認対象とする
+/.github/CODEOWNERS @goataka

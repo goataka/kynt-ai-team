@@ -1,6 +1,6 @@
 name: Check
 
-# 文書とワークフローの書式、リンク、個人情報らしい文字列、秘密を確かめる
+# 文書とワークフローの書式、リンク、個人情報らしい文字列、秘密、追記だけの記録を確かめる
 # スクリプトと道具の版は写さず、公開している kynt-ai の main のものを使う。片方だけが古くなるのを防ぐため
 # アクションは、すり替えられても動かないよう、コミットに固定する
 
@@ -53,3 +53,13 @@ jobs:
           set -euo pipefail
           node ../kynt-ai/scripts/check-doc-links.mjs
           node ../kynt-ai/scripts/check-personal-info.mjs
+      - name: 作業記録の前の行を変えていないことと、時刻
+        if: github.event_name == 'pull_request'
+        working-directory: team
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          node ../kynt-ai/scripts/check-append-only.mjs "$BASE_SHA"
+          node ../kynt-ai/scripts/check-record-times.mjs "$BASE_SHA" "$HEAD_SHA"
