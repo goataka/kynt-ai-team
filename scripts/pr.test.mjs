@@ -105,6 +105,26 @@ describe("記録の行を足す", () => {
       "メモに「着手：」か「開始：」がありません",
     ]);
   });
+
+  it("着手の知らせが要るPRは、S13 が無ければコミットの前に止める", () => {
+    const fields = new Map([
+      ["題名", "a"],
+      ["種類", "文書"],
+      ["セッション", "s"],
+      ["記録", "b"],
+      ["作業", "c"],
+      ["回数", "5"],
+      ["開始", "23:37"],
+    ]);
+    const page = { files: ["docs/a.md", "public/about/index.html"] };
+    expect(noteProblems(fields, page)).toEqual([
+      expect.stringContaining("pr:start"),
+    ]);
+    expect(noteProblems(fields, { files: ["docs/a.md"] })).toEqual([]);
+    expect(noteProblems(new Map(fields).set("種類", "不具合"))).toHaveLength(1);
+    fields.set("S13", "2026-12-29 23:33 に Slack へ知らせた");
+    expect(noteProblems(fields, page)).toEqual([]);
+  });
 });
 
 it("同じ文の記録があるかを見る。本文だけを直した時に、記録の行を足すかを決める", () => {
