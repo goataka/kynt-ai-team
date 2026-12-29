@@ -8,12 +8,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseNote } from "./build-pr-body.mjs";
 import { isTrustedReview, parseReview, sentAtOf } from "./check-pr-record.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { currentRepo, localScript, ownScript } from "./repo.mjs";
 import { gitIn, squashHeads, whyNotTake } from "./take-changes.mjs";
+import { isMain } from "./is-main.mjs";
 
 /** 今の日本の日付と時刻 */
 export function japanNow(now = Date.now()) {
@@ -536,7 +536,7 @@ function start(args) {
   fail(["着手の知らせが、まだ終わりません。Actions の一覧で確かめます"]);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const [, , command, target] = process.argv;
   if (command === "start" && target) start(process.argv.slice(3));
   else if (command === "open" && target) open(target);

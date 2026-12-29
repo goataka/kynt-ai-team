@@ -3,8 +3,8 @@
 // リリースPRでオーナーに Approve を頼む前に使う。Approve の後と同じく「PRの記録」の最新の実行が success であることを求める
 // 根拠：版 0.9.0 で、「PRの記録」が下書きを外した時から落ちたまま Approve を頼んだ（不具合の記録 D-075）
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { execMaxBuffer } from "./exec-buffer.mjs";
+import { isMain } from "./is-main.mjs";
 
 /** 必ず通っている必要がある確かめ。飛ばされた（skipped）では足りない */
 export const requiredChecks = ["PRの記録", "check", "e2e", "gitleaks"];
@@ -77,4 +77,4 @@ function main() {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

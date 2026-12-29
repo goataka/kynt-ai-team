@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { readFileSync, statSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./is-main.mjs";
 
 /** 確かめないファイル。ロックファイルは依存の情報だけを持つ */
 const skippedFiles = new Set(["pnpm-lock.yaml"]);
@@ -99,7 +99,7 @@ function check(files) {
   return count;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const files =
     args.length > 0

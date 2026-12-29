@@ -5,7 +5,7 @@
 import { isRecordOnlyChangeFile, kindOfChangeFile } from "./change-log.mjs";
 import { execFileSync } from "node:child_process";
 import { execMaxBuffer } from "./exec-buffer.mjs";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./is-main.mjs";
 
 export const kinds = [
   "機能",
@@ -84,16 +84,16 @@ export const authorSession = (body) =>
 
 /** 変えると確かめが緩むおそれのあるファイル（kynt-ai）。変えたPRは、レビューの記録に「確かめの変更」を求める */
 export const checkSetupFiles = [
-  /^\.github\/workflows\//,
+  /^\.github\/(workflows|actions)\//,
   /^\.github\/rulesets\//,
   /^\.github\/CODEOWNERS$/,
   // 公開の判定（release-criteria）と、それが読み込むもの、基準10の記録を作るもの（記録 0054）
-  /^scripts\/(release-criteria|release-prs|check-release-info|check-ac-matrix|check-compliance-tests|check-limits|changes|check-security|security-audit-report)\.mjs$/,
+  /^scripts\/(release-criteria|release-prs|check-release-info|check-ac-matrix|check-compliance-tests|check-limits|changes|check-security|security-audit-report|exec-buffer)\.mjs$/,
 ];
 
 /** 同じく、このリポジトリ（kynt-ai-team）の分。スクリプトは、どれも両方のリポジトリの確かめと道具なので、試験のほかは全部 */
 export const teamSetupFiles = [
-  /^\.github\/workflows\//,
+  /^\.github\/(workflows|actions)\//,
   /^\.github\/rulesets\//,
   /^\.github\/CODEOWNERS$/,
   /^scripts\/(?!.*\.test\.mjs$)/,
@@ -494,7 +494,7 @@ export function isTrustedReview(review) {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const repo = process.env.GITHUB_REPOSITORY;
   const number = process.env.PR_NUMBER;
   const [pr] = ghJson(`repos/${repo}/pulls/${number}`);

@@ -3,10 +3,10 @@
 // 差し戻しのうち、頼む前に機械で分かるものを止める。レビューと、レビューの後の確かめ（PRの記録）は減らさない
 // 根拠：2026-12-20 から 12-26 の差し戻しを分けた結果（docs/references/rework-causes.md）
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { failingChecks } from "./check-head-checks.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { currentRepo } from "./repo.mjs";
+import { isMain } from "./is-main.mjs";
 
 /** レビューの前に通っている必要がある確かめ。「PRの記録」は下書きの間は動かないので入れない */
 export const checksBeforeReview = ["check", "e2e", "gitleaks"];
@@ -111,4 +111,4 @@ function main() {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

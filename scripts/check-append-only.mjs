@@ -5,7 +5,6 @@
 import { execFileSync } from "node:child_process";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import {
   branchOfChangeFile,
   collectedLines,
@@ -13,6 +12,7 @@ import {
   kindOfChangeFile,
   markBranch,
 } from "./change-log.mjs";
+import { isMain } from "./is-main.mjs";
 
 /** 追記だけにする記録。フォルダは、その中の .md をすべて見る */
 export const appendOnlyFiles = [
@@ -145,4 +145,4 @@ function main() {
   console.log("追記だけの記録は、前の行を変えていません");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();
