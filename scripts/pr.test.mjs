@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addUsageRow,
   branchPlan,
+  hasRecord,
   addWorkLogRow,
   japanNow,
   landProblems,
@@ -104,6 +105,13 @@ describe("記録の行を足す", () => {
       "メモに「着手：」か「開始：」がありません",
     ]);
   });
+});
+
+it("同じ文の記録があるかを見る。本文だけを直した時に、記録の行を足すかを決める", () => {
+  const log = "## 2026-12-29\n\n- 21:00 AI、開発：直した\n";
+  expect(hasRecord(log, "直した")).toBe(true);
+  expect(hasRecord(log, "本文の誤りを直した")).toBe(false);
+  expect(hasRecord("", "直した")).toBe(false);
 });
 
 describe("メモの「枝」", () => {

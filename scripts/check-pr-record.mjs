@@ -98,6 +98,10 @@ export const teamSetupFiles = [
   /^\.github\/CODEOWNERS$/,
   /^scripts\/(?!.*\.test\.mjs$)/,
   /^docs\/records\/decisions-origin\.sha256$/,
+  // 確かめの中身を決める設定。kynt-ai の設定を使っていた時は、このリポジトリのPRの中では変えられなかった
+  /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|\.npmrc)$/,
+  /^\.(secretlint|markdownlint|prettier)[^/]*$/,
+  /^vitest\.config\.[^/]+$/,
 ];
 
 /**

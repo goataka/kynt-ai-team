@@ -215,6 +215,18 @@ describe("PRの記録の欠け", () => {
         !name.endsWith(".test.mjs"),
       ]);
     expect(isSetup("docs/records/decisions-origin.sha256")).toBe(true);
+    // 確かめの中身を決める設定。根元に置いた設定が増えた時に、数え忘れない
+    const notSetup = new Set([
+      ".gitattributes",
+      ".gitignore",
+      "Agent.md",
+      "CLAUDE.md",
+      "README.md",
+    ]);
+    for (const { name } of readdirSync(".", { withFileTypes: true }).filter(
+      (entry) => entry.isFile(),
+    ))
+      expect([name, isSetup(name)]).toEqual([name, !notSetup.has(name)]);
     expect(isSetup("docs/a.md")).toBe(false);
   });
 

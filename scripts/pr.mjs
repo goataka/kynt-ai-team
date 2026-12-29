@@ -1,7 +1,7 @@
 // PRを出してからマージするまでの、毎回同じ手順を1つのコマンドで通す
 // 使い方：pnpm run pr:open メモのファイル（記録の行、コミット、手元の確かめ、push、本文、下書きのPRまで。出した後の直しも同じコマンド）
 //         pnpm run pr:land 番号（レビューが「問題なし」のPRに S10 を書き、下書きを外し、確かめが通るのを待ってマージする）
-//         pnpm run pr:start 新-80（着手を知らせる。番号が無い時は「何を直すか」「だれの困りごと」「理由」の3つ。最初のコミットの前に使う）
+//         pnpm run pr:start 新-80（着手を知らせる。番号が無い時は「何を直すか」「だれの困りごと」「理由」の3つ。最初のコミットの前に使う。知らせのワークフローのある kynt-ai だけ）
 // 何も飛ばさない。どちらも、今までの確かめ（lint、本文の確かめ、レビューの記録、PRの記録、ルールセット）を通し、1つでも通らなければ止まる
 // 出どころ：オーナーの指示（2026-12-29 19:46）「決まった作業に関しては決定論的な処理にできる限り寄せるようにしてください。」
 import { execFileSync, spawnSync } from "node:child_process";
@@ -41,6 +41,9 @@ export function addUsageRow(
   return `${next}| ${date} | ${from > time ? time : from} | ${time} | ${work} | ${role} | - | 目安：ツール呼び出し 約${calls}回 | - | 未完了（レビュー待ち） |\n`;
 }
 
+/** 作業記録の追記に、その文の行がもうあるか */
+export const hasRecord = (workLog, record) => workLog.includes(`：${record}\n`);
+
 /** メモに足りない欄。logs は、記録の行を足す前の { work, usage } の中身 */
 export function noteProblems(fields, { work, usage } = {}) {
   const found = ["題名", "種類", "セッション", "記録", "作業", "回数"]
@@ -54,7 +57,7 @@ export function noteProblems(fields, { work, usage } = {}) {
     );
   if (!usage && !fields.get("開始") && !fields.get("着手"))
     found.push("メモに「着手：」か「開始：」がありません");
-  if (fields.get("記録") && work?.includes(`：${fields.get("記録")}\n`))
+  if (fields.get("記録") && hasRecord(work ?? "", fields.get("記録")))
     found.push("メモの「記録：」が前と同じです。今回したことに書き換えます");
   return found;
 }
@@ -311,10 +314,13 @@ function open(noteFile) {
   const name = branch.replaceAll("/", "-");
   if (fields.get("取り込む")) takeRoutine(fields.get("取り込む"));
   const { date, time } = japanNow();
-  const changed = run("git", ["status", "--porcelain"]) !== "";
   const workLog = `docs/changes/${name}.work-log.md`;
   const usageLog = `docs/changes/${name}.usage-log.md`;
   const read = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+  // ファイルが変わっていなくても、本文だけを直した時の記録は足す（kynt-ai の #635 で、記録の行が足されなかった）
+  const changed =
+    run("git", ["status", "--porcelain"]) !== "" ||
+    !hasRecord(read(workLog), fields.get("記録"));
   // 秘密と個人情報の確かめを含む。push すると取り消せないので、変わったファイルの有無によらず、必ず push の前に動かす
   const checkHere = () => {
     check("lint", "pnpm", ["-s", "run", "lint"]);
