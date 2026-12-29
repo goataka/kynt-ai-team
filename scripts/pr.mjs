@@ -66,11 +66,7 @@ export function noteProblems(fields, { work, usage, files = [] } = {}) {
     found.push("メモの「記録：」が前と同じです。今回したことに書き換えます");
   // 本文の確かめはコミットの後なので、忘れに気づいた時には、知らせが最初のコミットより遅れている（kynt-ai の #657）
   const kinds = (fields.get("種類") ?? "").split(/[、,]\s*/);
-  if (
-    needsStartReport(kinds, files) &&
-    !fields.get("S13") &&
-    !fields.get("着手")
-  )
+  if (needsStartReport(kinds, files) && !fields.get("S13"))
     found.push(
       "メモに「S13：」がありません。コミットの前に pnpm run pr:start で着手を知らせ、出てきた行を書きます",
     );

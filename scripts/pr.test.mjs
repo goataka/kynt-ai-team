@@ -120,6 +120,9 @@ describe("記録の行を足す", () => {
     expect(noteProblems(fields, page)).toEqual([
       expect.stringContaining("pr:start"),
     ]);
+    // 「着手：」は作業を始めた時刻で、知らせた印ではない
+    const timed = new Map(fields).set("着手", "23:30");
+    expect(noteProblems(timed, page)).toHaveLength(1);
     expect(noteProblems(fields, { files: ["docs/a.md"] })).toEqual([]);
     expect(noteProblems(new Map(fields).set("種類", "不具合"))).toHaveLength(1);
     fields.set("S13", "2026-12-29 23:33 に Slack へ知らせた");
