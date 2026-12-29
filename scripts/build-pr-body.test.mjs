@@ -34,24 +34,21 @@ describe("PRの本文を組み立てる", () => {
     );
   });
 
-  it("S7 と S13 は、追記のファイルとコミットの時刻から埋める", () => {
+  it("S7 は追記のファイルから埋める。S13 は「着手：」があっても、していない報告を書かず、空欄のままにする", () => {
     const body = buildBody({
       note: note("種類：機能\n着手：12:13:34"),
       template,
       branch: "feat/x",
       records,
-      firstCommit: "12:15:02",
     });
     const steps = stepLines(body);
     expect(steps.get("S7").evidence).toBe(
       "docs/changes/feat-x.work-log.md と .usage-log.md の 2026-12-26 12:14 の行",
     );
-    expect(steps.get("S13").evidence).toBe(
-      "2026-12-26 12:13:34 にスレッドで報告（最初のコミットは 12:15:02）",
-    );
+    expect(steps.get("S13").evidence).toBe("（根拠を書く）");
   });
 
-  it("#578、#589 日付をまたいだ記録は、S7 に日付ごとの時刻を書く。S13 の日付は最初の日", () => {
+  it("#578、#589 日付をまたいだ記録は、S7 に日付ごとの時刻を書く", () => {
     const crossing = recordTimes(
       "## 2026-12-26\n\n- 13:54 AI、作成：始めた\n- 13:59 AI、作成：止まった\n\n## 2026-12-29\n\n- 15:07 AI、作成：直した\n",
       "| 日付 | 開始 | 終了 |\n| --- | --- | --- |\n| 2026-12-29 | 15:03 | 15:08 | 直す |",
@@ -68,7 +65,6 @@ describe("PRの本文を組み立てる", () => {
       template,
       branch: "feat/x",
       records,
-      firstCommit: "12:15:02",
     });
     const steps = stepLines(body);
     for (const id of ["S1", "S2", "S3", "S4", "S5", "S6"]) {
@@ -86,7 +82,6 @@ describe("PRの本文を組み立てる", () => {
       template,
       branch: "docs/x",
       records,
-      firstCommit: undefined,
     });
     const steps = stepLines(body);
     expect(steps.get("S5").evidence).toBe("画面は変えない");

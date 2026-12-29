@@ -9,7 +9,12 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseNote } from "./build-pr-body.mjs";
-import { isTrustedReview, parseReview, sentAtOf } from "./check-pr-record.mjs";
+import {
+  isTrustedReview,
+  needsStartReport,
+  parseReview,
+  sentAtOf,
+} from "./check-pr-record.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { currentRepo, localScript, ownScript } from "./repo.mjs";
 import { gitIn, squashHeads, whyNotTake } from "./take-changes.mjs";
@@ -45,7 +50,7 @@ export function addUsageRow(
 export const hasRecord = (workLog, record) => workLog.includes(`：${record}\n`);
 
 /** メモに足りない欄。logs は、記録の行を足す前の { work, usage } の中身 */
-export function noteProblems(fields, { work, usage } = {}) {
+export function noteProblems(fields, { work, usage, files = [] } = {}) {
   const found = ["題名", "種類", "セッション", "記録", "作業", "回数"]
     .filter((name) => !fields.get(name))
     .map((name) => `メモに「${name}：」がありません`);
@@ -59,6 +64,12 @@ export function noteProblems(fields, { work, usage } = {}) {
     found.push("メモに「着手：」か「開始：」がありません");
   if (fields.get("記録") && hasRecord(work ?? "", fields.get("記録")))
     found.push("メモの「記録：」が前と同じです。今回したことに書き換えます");
+  // 本文の確かめはコミットの後なので、忘れに気づいた時には、知らせが最初のコミットより遅れている（kynt-ai の #657）
+  const kinds = (fields.get("種類") ?? "").split(/[、,]\s*/);
+  if (needsStartReport(kinds, files) && !fields.get("S13"))
+    found.push(
+      "メモに「S13：」がありません。コミットの前に pnpm run pr:start で着手を知らせ、出てきた行を書きます",
+    );
   return found;
 }
 
@@ -328,7 +339,18 @@ function open(noteFile) {
   };
   if (!changed) checkHere();
   else {
-    fail(noteProblems(fields, { work: read(workLog), usage: read(usageLog) }));
+    const files = run("git", [
+      "diff",
+      "--name-only",
+      run("git", ["merge-base", "origin/main", "HEAD"]),
+    ]).split("\n");
+    fail(
+      noteProblems(fields, {
+        work: read(workLog),
+        usage: read(usageLog),
+        files,
+      }),
+    );
     // 一度 push したものは取り消せない。新しいファイルは、自分で git add したものだけを入れる
     const strangers = run("git", ["ls-files", "--others", "--exclude-standard"])
       .split("\n")

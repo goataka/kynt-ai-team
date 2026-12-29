@@ -303,6 +303,15 @@ export function startReportProblem(evidence, { firstCommitAt, startRunOf }) {
     : undefined;
 }
 
+/**
+ * 着手の報告（S13）が要るPRか。機能と不具合のほか、画面（src/）や紹介サイト（public/）を変えるPRは要る。オーナーの指摘（2026-12-24 19:27）
+ * 記録、承認、リリースだけのPRは要らない
+ */
+export const needsStartReport = (kinds, files) =>
+  kinds.some((k) => k === "機能" || k === "不具合") ||
+  (kinds.some((k) => ["文書", "設定", "依存"].includes(k)) &&
+    files.some((f) => /^(src|public)\//.test(f)));
+
 export function problems({
   body,
   reviews,
@@ -320,12 +329,7 @@ export function problems({
     return ["変更の種類が選ばれていません（PRの本文の「変更の種類」）"];
   }
   found.push(...kindMismatches({ chosen, prFiles, baseRef }));
-  // 機能と不具合のほか、画面（src/）や紹介サイト（public/）を変えるPRは、着手の報告（S13）が要る。オーナーの指摘（2026-12-24 19:27）
-  // 記録、承認、リリースだけのPRは要らない
-  const startReport =
-    chosen.some((k) => k === "機能" || k === "不具合") ||
-    (chosen.some((k) => ["文書", "設定", "依存"].includes(k)) &&
-      prFiles.some((f) => /^(src|public)\//.test(f)));
+  const startReport = needsStartReport(chosen, prFiles);
   const needed = [
     ...new Set([
       ...chosen.flatMap((k) => requiredSteps[k]),

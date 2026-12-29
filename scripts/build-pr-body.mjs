@@ -1,5 +1,5 @@
 // PRの本文を、短いメモから組み立てる。手順の記録の決まり文句はひな形（.github/pull_request_template.md）から取り、
-// 作業記録と使用量の記録の時刻、着手の報告と最初のコミットの時刻は、追記のファイルとコミットから埋める
+// 作業記録と使用量の記録の時刻は、追記のファイルから埋める。着手の報告（S13）は、していない報告を書かないよう、メモに自分で書く
 // 使い方：node scripts/build-pr-body.mjs メモのファイル > 本文のファイル。できた本文は pnpm run pr:body で確かめる
 // 出どころ：オーナーの指示（2026-12-26 12:15）「リポジトリのトークン効率を改善する案を考えて実行して。」を受けたAIの案3。
 // PRごとに同じ決まり文句を書き、書く量が多かった
@@ -56,7 +56,6 @@ export function recordTimes(workLog, usageLog) {
   if (lastUsage) add(lastUsage[1], lastUsage[2]);
   const dates = [...days].sort(([a], [b]) => a.localeCompare(b));
   return {
-    // 着手の報告は、最初の行の日
     date: dates[0]?.[0],
     rows: dates
       .map(([date, times]) => `${date} ${times.join("、")}`)
@@ -65,10 +64,10 @@ export function recordTimes(workLog, usageLog) {
 }
 
 /**
- * メモと集めた値から本文を作る。道具が埋めるのは、決まり文句と、コミットと追記のファイルから機械的に取れる値（S7 のファイル名と時刻、S13 の時刻）だけ。
+ * メモと集めた値から本文を作る。道具が埋めるのは、決まり文句と、追記のファイルから機械的に取れる値（S7 のファイル名と時刻）だけ。
  * 「試験を足した」「確かめた」「含めていない」のような、したかどうかとその根拠は、メモに無ければ「（根拠を書く）」のまま残し、PRの記録の確かめで止める（D-076、マネージャーの依頼 2026-12-26 12:22）
  */
-export function buildBody({ note, template, branch, records, firstCommit }) {
+export function buildBody({ note, template, branch, records }) {
   const { fields, prose } = parseNote(note);
   const kinds = (fields.get("種類") ?? "").split(/[、,]\s*/).filter(Boolean);
   const labels = stepLabels(template);
@@ -84,8 +83,6 @@ export function buildBody({ note, template, branch, records, firstCommit }) {
       const name = branch.replaceAll("/", "-");
       return `docs/changes/${name}.work-log.md と .usage-log.md の ${records.rows} の行`;
     }
-    if (id === "S13" && fields.has("着手") && firstCommit)
-      return `${records.date ?? ""} ${fields.get("着手")} にスレッドで報告（最初のコミットは ${firstCommit}）`.trim();
     return "（根拠を書く）";
   };
   const steps = [...needed]
@@ -125,23 +122,6 @@ if (isMain(import.meta.url)) {
   const branch = git("branch", "--show-current");
   const name = branch.replaceAll("/", "-");
   const read = (f) => (existsSync(f) ? readFileSync(f, "utf8") : "");
-  const first = git(
-    "log",
-    "--reverse",
-    "--format=%H",
-    "origin/main..HEAD",
-  ).split("\n")[0];
-  const firstCommit = first
-    ? execFileSync(
-        "git",
-        ["log", "-1", "--format=%cd", "--date=format-local:%H:%M:%S", first],
-        {
-          encoding: "utf8",
-          maxBuffer: execMaxBuffer,
-          env: { ...process.env, TZ: "Asia/Tokyo" },
-        },
-      ).trim()
-    : undefined;
   process.stdout.write(
     buildBody({
       note: readFileSync(noteFile, "utf8"),
@@ -151,7 +131,6 @@ if (isMain(import.meta.url)) {
         read(`docs/changes/${name}.work-log.md`),
         read(`docs/changes/${name}.usage-log.md`),
       ),
-      firstCommit,
     }),
   );
 }
