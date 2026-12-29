@@ -6,8 +6,8 @@
 import { execFileSync } from "node:child_process";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { requiredSteps } from "./check-pr-record.mjs";
+import { isMain } from "./is-main.mjs";
 
 /** メモを、頭の「名前：値」の行と、「---」の後の本文の前半（Before、After、How）に分ける */
 export function parseNote(text) {
@@ -116,7 +116,7 @@ function git(...args) {
   }).trim();
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const noteFile = process.argv[2];
   if (!noteFile) {
     console.error("使い方：node scripts/build-pr-body.mjs メモのファイル");

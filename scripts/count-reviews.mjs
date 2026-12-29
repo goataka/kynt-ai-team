@@ -3,8 +3,8 @@
 // 決まりは docs/records/daily-reports/README.md の「書く人」。回数を覚えで書かない（不具合の記録 D-005）
 import { execFileSync } from "node:child_process";
 import { execMaxBuffer } from "./exec-buffer.mjs";
-import { fileURLToPath } from "node:url";
 import { isTrustedReview } from "./check-pr-record.mjs";
+import { isMain } from "./is-main.mjs";
 
 /** レビューの一覧から、日本時間でその日に付いたレビューの記録の結果を返す。共同作業者などでない人のレビューは数えない（D-063） */
 export function reviewsOn(day, reviews) {
@@ -46,4 +46,4 @@ function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

@@ -5,8 +5,8 @@
 // 経緯は docs/records/defects.md の D-012
 import { execFileSync } from "node:child_process";
 import { execMaxBuffer } from "./exec-buffer.mjs";
-import { fileURLToPath } from "node:url";
 import { kindOfChangeFile } from "./change-log.mjs";
+import { isMain } from "./is-main.mjs";
 
 export const workLog = "docs/records/work-log.md";
 export const usageLog = "docs/records/usage-log.md";
@@ -224,4 +224,4 @@ function main() {
   process.exit(1);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

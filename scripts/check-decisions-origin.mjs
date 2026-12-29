@@ -7,8 +7,8 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { execMaxBuffer } from "./exec-buffer.mjs";
+import { isMain } from "./is-main.mjs";
 
 export const decisionsDir = "docs/records/decisions";
 export const originPath = "docs/records/decisions-origin.sha256";
@@ -77,7 +77,7 @@ export function originProblems({ listed, original, copied }) {
   ];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const write = process.argv[2] === "--write";
   const kyntAi = process.argv[write ? 3 : 2];
   if (!kyntAi) {

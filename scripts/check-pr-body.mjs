@@ -7,8 +7,8 @@ import { execFileSync } from "node:child_process";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { currentRepo } from "./repo.mjs";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { problems } from "./check-pr-record.mjs";
+import { isMain } from "./is-main.mjs";
 
 /** レビューの前に分かる欠け。空なら、レビューの記録が付けば通る */
 export function bodyProblems({
@@ -75,7 +75,7 @@ function fromFile(file, baseRef) {
   return { body: readFileSync(file, "utf8"), prFiles, baseRef, firstCommitAt };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const [target, baseRef = "main"] = process.argv.slice(2);
   if (!target) {
     console.error(

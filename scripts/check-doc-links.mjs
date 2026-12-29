@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./is-main.mjs";
 
 const skipDirs = new Set([
   "node_modules",
@@ -140,7 +140,7 @@ export function brokenLinks(root = ".") {
   return problems;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const problems = brokenLinks(".");
   if (problems.length > 0) {
     console.error(`切れているリンクが ${problems.length} 件あります`);

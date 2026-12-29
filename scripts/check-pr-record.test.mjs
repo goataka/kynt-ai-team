@@ -228,6 +228,9 @@ describe("PRの記録の欠け", () => {
     ))
       expect([name, isSetup(name)]).toEqual([name, !notSetup.has(name)]);
     expect(isSetup("docs/a.md")).toBe(false);
+    // 手順をまとめた動作も、ワークフローと同じに扱う
+    for (const repo of ["goataka/kynt-ai", "goataka/kynt-ai-team"])
+      expect(setupFileTest(repo)(".github/actions/team/action.yml")).toBe(true);
   });
 
   it("kynt-ai では、固定したコミットの行を変えることも、確かめの変更に数える", () => {
