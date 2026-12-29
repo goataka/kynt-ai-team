@@ -7,7 +7,7 @@
 
 ## 今の状態
 
-意思決定の記録（0001 からの写しと、0055 からの記録）、[開発の手順](docs/process.md)、[役割と点検](docs/team-roles.md)、[リリースの振り返りの観点](docs/release-retrospective.md)と、それを確かめるスクリプトと道具があります。引き継ぎ書はまだ kynt-ai にあり、移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
+意思決定の記録（0001 からの写しと、0055 からの記録）、[開発の手順](docs/process.md)、[役割と点検](docs/team-roles.md)、[リリースの振り返りの観点](docs/release-retrospective.md)、[開発の会話の引き継ぎ書](docs/handoff.md)と、それを確かめるスクリプトと道具があります。kynt-ai にまだ残るのは、Agent.md の統制の部分とスプリントの記録です。移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
 
 ## 見る所
 
