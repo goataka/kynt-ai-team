@@ -34,6 +34,33 @@ describe("PR の先頭の確かめの最新の実行", () => {
     ).toEqual(["PRの記録：最新の実行が failure です"]);
   });
 
+  it("D-085 最新の実行が通っていても、同じコミットの別の動きが取り消されたままなら、流し直すよう知らせる", () => {
+    const at = (id, r) => ({ ...r, check_suite: { id } });
+    const head = [
+      at(1, run("check", "success", "3")),
+      at(1, run("e2e", "success", "3")),
+      at(1, run("gitleaks", "success", "3")),
+      at(1, run("PRの記録", "success", "3")),
+    ];
+    const pushed = at(2, run("check", "cancelled", "1"));
+    expect(failingChecks([...head, pushed])).toEqual([
+      expect.stringMatching(/^check：同じコミットの別の動きが cancelled/),
+    ]);
+    // 別の動きを流し直して通れば、知らせない。飛ばされた動きは止めない
+    expect(
+      failingChecks([
+        ...head,
+        pushed,
+        at(2, run("check", "success", "4")),
+        at(3, run("e2e", "skipped", "4")),
+      ]),
+    ).toEqual([]);
+    // 選んだ動きの中の古い取り消しは、流し直しで済んでいるので知らせない
+    expect(
+      failingChecks([...head, at(1, run("check", "cancelled", "2"))]),
+    ).toEqual([]);
+  });
+
   it("必ず要る確かめが飛ばされただけなら、通っていないとする", () => {
     expect(
       failingChecks([...passing, run("PRの記録", "skipped", "1")]),

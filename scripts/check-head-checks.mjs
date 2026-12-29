@@ -22,6 +22,35 @@ export function latestRun(checkRuns, name) {
 }
 
 /**
+ * 必ず要る確かめのうち、同じコミットの別の動き（main への push など）で取り消されたか落ちたもの
+ * GitHub は、同じ名前の確かめを動き（check suite）ごとに見て、どれか1つでも止まっているとマージしない。
+ * 最新の実行が通っていても止まり、画面には「blocked」としか出ない（kynt-ai の不具合の記録 D-085）
+ */
+export function stoppedElsewhere(checkRuns, required = requiredChecks) {
+  return required.flatMap((name) => {
+    const chosen = latestRun(checkRuns, name)?.check_suite?.id;
+    const suites = Map.groupBy(
+      checkRuns.filter(
+        (run) => run.name === name && run.check_suite?.id !== undefined,
+      ),
+      (run) => run.check_suite.id,
+    );
+    return [...suites]
+      .filter(([id]) => id !== chosen)
+      .map(([, runs]) => latestRun(runs, name))
+      .filter((run) =>
+        ["failure", "cancelled", "timed_out", "action_required"].includes(
+          run.conclusion,
+        ),
+      )
+      .map(
+        (run) =>
+          `${name}：同じコミットの別の動きが ${run.conclusion} のままです。GitHub がマージを止めるので、流し直します（${run.html_url ?? ""}）`,
+      );
+  });
+}
+
+/**
  * 確かめごとに最新の実行を選び、通っていないものを返す
  * 通っているとみなすのは success だけ。必ず要る確かめは、無いか skipped でも通っていないとする
  */
@@ -41,6 +70,7 @@ export function failingChecks(checkRuns, required = requiredChecks) {
     else if (run.conclusion !== "success")
       problems.push(`${name}：最新の実行が ${run.conclusion} です`);
   }
+  problems.push(...stoppedElsewhere(checkRuns, required));
   for (const [name, run] of latest) {
     if (required.includes(name)) continue;
     if (["failure", "cancelled", "timed_out"].includes(run.conclusion))
