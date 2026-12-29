@@ -7,13 +7,13 @@
 
 ## 今の状態
 
-意思決定の記録（0001 からの写しと、0055 からの記録）、[開発の手順](docs/process.md)と、それを確かめるスクリプトと道具があります。役割や振り返りなどの文書はまだ kynt-ai にあり、移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
+意思決定の記録（0001 からの写しと、0055 からの記録）、[開発の手順](docs/process.md)、[役割と点検](docs/team-roles.md)と、それを確かめるスクリプトと道具があります。振り返りの観点と引き継ぎなどの文書はまだ kynt-ai にあり、移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
 
 ## 見る所
 
 | 知りたいこと | 見る所 |
 | --- | --- |
-| 役割と、点検の時機 | [チーム内の役割と点検](https://github.com/goataka/kynt-ai/blob/main/docs/team-roles.md)（移す予定） |
+| 役割と、点検の時機 | [チーム内の役割と点検](docs/team-roles.md) |
 | 開発の進め方、レビューの分離、スプリント | [開発の手順](docs/process.md) |
 | 毎日の作業、使用量、完了と未完了 | [日次レポート](https://github.com/goataka/kynt-ai/blob/reports/daily-report.md)（自動） |
 | 今の状況、スプリントの目標 | [状況の要約](https://github.com/goataka/kynt-ai/blob/reports/status-digest.md)（自動） |
