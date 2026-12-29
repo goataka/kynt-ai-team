@@ -1,0 +1,6 @@
+# 公開から7日経過したバージョンだけを使う。単位は分（kynt-ai と同じ）
+minimumReleaseAge: 10080
+
+# 脆弱性への対処。わけは kynt-ai の pnpm-workspace.yaml と同じ
+overrides:
+  katex: ^0.18.2

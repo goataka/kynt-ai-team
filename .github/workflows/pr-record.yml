@@ -2,7 +2,7 @@ name: PRの記録
 
 # PRの本文の「手順の記録」と、作成とは別のセッションのレビューの記録を確かめる（kynt-ai の docs/process.md）
 # 欠けていれば落ちる。ルールセットで必須の確かめにすると、落ちたPRはマージできない
-# 確かめのスクリプトは kynt-ai の main の版を使う。このワークフローの定義そのものはPRの版で動くため、変えたPRはレビューの役が特に見る
+# 確かめのスクリプトは、PRの先（main）の版を使う。PRの中で変えても、そのPRには効かない。このワークフローの定義そのものはPRの版で動くため、変えたPRはレビューの役が特に見る
 # 根拠：オーナーの指示（2026-12-15 20:01）「各対応毎に実行されたか記録を残すようにしてください。それをレビューする人は別の役割として定義して、不正が行われないようにしてください。」
 
 on:
@@ -31,8 +31,15 @@ jobs:
       pull-requests: read
       actions: write
     steps:
-      # 確かめのスクリプトは写さず、公開している kynt-ai の main のものを使う。このPRの中では変えられない
+      # PRの先の版を取り出す。スクリプトを変えるPRも、変える前の版で確かめる
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+      # スクリプトを入れるPR（先にまだ無い時）だけ、今までどおり kynt-ai の main のものを使う
+      - name: 先に無ければ kynt-ai のものを使う
+        if: hashFiles('scripts/check-pr-record.mjs') == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: goataka/kynt-ai

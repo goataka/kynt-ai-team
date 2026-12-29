@@ -7,7 +7,7 @@
 
 ## 今の状態
 
-土台と、意思決定の記録を写す時の一致の確かめがあります。文書はまだ kynt-ai にあり、移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
+PRごとの手順を確かめるスクリプトと道具、意思決定の記録を写す時の一致の確かめがあります。文書はまだ kynt-ai にあり、移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
 移すのは、このリポジトリの main が下の「守り」で守られた後です。
 
 ## 見る所
@@ -30,6 +30,7 @@
 - PRには、手順の記録と、作った会話とは別の会話のレビューの「問題なし」が要る。確かめは「PRの記録」
 - 書式、リンク、個人情報らしい文字列、秘密の検出を、PRごとに確かめる。作業記録の前の行を変えていないことと、時刻が先でないことも見る
 - 意思決定の記録を写す時は、[元のファイルの SHA-256 の一覧](docs/records/decisions-origin.sha256)と、[確かめ](scripts/check-decisions-origin.mjs)で、一字も違わないことをPRごとに確かめる
-- ほかの確かめのスクリプトは写さず、kynt-ai の main にあるものを読んで動かす
+- PRごとの手順の確かめ（[scripts/](scripts/)）は、このリポジトリに置く。PRの確かめは、PRの先（main）の版で動くので、PRの中で変えても、そのPRには効かない
+- kynt-ai は、ここの main に入った版を、コミットで固定して使う（替える途中。済むまでは、kynt-ai に同じスクリプトがある）
 
 このリポジトリは公開です。個人情報、機密情報、秘密を入れません。
