@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { execMaxBuffer } from "./exec-buffer.mjs";
 
 export const decisionsDir = "docs/records/decisions";
 export const originPath = "docs/records/decisions-origin.sha256";
@@ -88,6 +89,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const commit = execFileSync("git", ["rev-parse", "HEAD"], {
       cwd: kyntAi,
       encoding: "utf8",
+      maxBuffer: execMaxBuffer,
     }).trim();
     writeFileSync(originPath, listText(commit, original));
   }
