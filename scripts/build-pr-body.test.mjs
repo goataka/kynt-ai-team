@@ -6,7 +6,7 @@ import {
   recordTimes,
   stepLabels,
 } from "./build-pr-body.mjs";
-import { stepLines } from "./check-pr-record.mjs";
+import { requiredSteps, stepLines } from "./check-pr-record.mjs";
 import { bodyProblems } from "./check-pr-body.mjs";
 
 const template = readFileSync(
@@ -93,4 +93,14 @@ describe("PRの本文を組み立てる", () => {
     expect(steps.get("S6").evidence).toBe("無い");
     expect(steps.has("S13")).toBe(false);
   });
+});
+
+it("このリポジトリのひな形に、文書、設定、記録、依存、承認で要る手順の名前が全部ある。無いと、本文に名前の無い行が出て確かめで落ちる（#8）", () => {
+  const labels = stepLabels(
+    readFileSync(".github/pull_request_template.md", "utf8"),
+  );
+  for (const kind of ["文書", "設定", "記録", "依存", "承認"])
+    for (const id of requiredSteps[kind])
+      if (id !== "S10")
+        expect([kind, id, labels.has(id)]).toEqual([kind, id, true]);
 });
