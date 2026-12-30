@@ -155,11 +155,16 @@ export function oldPartsUsable({ now, judged }) {
  * リポジトリの .npmrc は部品の確かめ（parts.mjs）で禁じているので、作業場所の npm の設定に書く
  */
 export function stopNpxFetch(env = process.env) {
-  execFileSync("npm", ["config", "set", "yes=false", "--location=user"], {
-    env,
-    stdio: ["ignore", "ignore", "inherit"],
-    maxBuffer: execMaxBuffer,
-  });
+  const npm = (...args) =>
+    execFileSync("npm", ["config", ...args], {
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+      maxBuffer: execMaxBuffer,
+    }).trim();
+  npm("set", "yes=false", "--location=user");
+  // 前に取ってきた部品が置き場に残っていると、設定の後も、それを動かす。npx が自分で作る場所で、ほかには使わない
+  rmSync(join(npm("get", "cache"), "_npx"), { recursive: true, force: true });
 }
 
 function problemsHere() {
