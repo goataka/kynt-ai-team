@@ -14,6 +14,9 @@ import {
   needsStartReport,
   parseReview,
   sentAtOf,
+  setupFileTest,
+  setupReviewLine,
+  setupReviewProblem,
   startReportProblem,
   startRun,
 } from "./check-pr-record.mjs";
@@ -142,8 +145,17 @@ export function blockingReviews(reviews, last) {
   );
 }
 
-/** マージの前に足りないもの。reviews は GitHub のレビューの一覧（古い順） */
-export function landProblems({ pull, reviews, comments = [] }) {
+/** PRで変えたファイル（GitHub の一覧）のうち、レビューの記録に「確かめの変更」の行が要るもの */
+export const setupFilesIn = (repository, files) =>
+  files.map((f) => f.filename).filter(setupFileTest(repository, files));
+
+/** マージの前に足りないもの。reviews は GitHub のレビューの一覧（古い順）、setupChanged は変えた確かめの仕組みのファイル */
+export function landProblems({
+  pull,
+  reviews,
+  comments = [],
+  setupChanged = [],
+}) {
   const found = [];
   if (pull.state !== "open") found.push("PRが開いていません");
   if (pull.base.ref !== "main")
@@ -181,6 +193,9 @@ export function landProblems({ pull, reviews, comments = [] }) {
     found.push(
       `レビューが見たコミット ${last.commit ?? "無し"} が、今の先頭 ${pull.head.sha.slice(0, 7)} と違います`,
     );
+  // 「PRの記録」でも落ちるが、それが動くのは下書きを外した後。先に止めて、出したままにしない（kynt-ai の #678）
+  if (setupChanged.length > 0 && last.checkSetup !== "緩んでいない")
+    found.push(setupReviewProblem(setupChanged));
   return found;
 }
 
@@ -346,7 +361,7 @@ export function withGuard(env) {
   return env;
 }
 
-function open(noteFile) {
+export function open(noteFile) {
   withGuard(process.env);
   const { fields } = parseNote(readFileSync(noteFile, "utf8"));
   const wanted = fields.get("枝");
@@ -540,6 +555,14 @@ function open(noteFile) {
   console.log(
     `#${number} ${pull ? "を直しました" : "を下書きで出しました"}（${run("git", ["rev-parse", "--short=7", "HEAD"])}）`,
   );
+  const setupChanged = setupFilesIn(
+    repo,
+    gh(`repos/${repo}/pulls/${number}/files?per_page=100`),
+  );
+  if (setupChanged.length > 0)
+    console.log(
+      `確かめの仕組みのファイル（${setupChanged.join("、")}）を変えています。レビューを頼む時に、緩んでいないと見たら記録に「${setupReviewLine}」の行が要ることを伝えます`,
+    );
 }
 
 function land(number) {
@@ -561,7 +584,8 @@ function land(number) {
     };
   };
   const { reviews, comments } = readReviews();
-  fail(landProblems({ pull, reviews, comments }));
+  const setupChanged = setupFilesIn(repo, gh(`${path}/files?per_page=100`));
+  fail(landProblems({ pull, reviews, comments, setupChanged }));
   const body = withReviewStep(pull.body, lastReview(reviews));
   const rewritten = body !== pull.body.replaceAll("\r", "");
   // 本文を直すか下書きを外すと、新しい「PRの記録」が動く。その前の実行は見ない
@@ -592,7 +616,7 @@ function land(number) {
     // clean は、ルールセットの必須の確かめがすべて通った時だけ。通っていなければ、マージせずに待つ
     if (pull.mergeable_state !== "clean") continue;
     // 待つ間に付いた差し戻しと、動いた先頭を拾う
-    fail(landProblems({ pull, ...readReviews() }));
+    fail(landProblems({ pull, ...readReviews(), setupChanged }));
     if (pull.head.sha !== sha) fail(["待つ間に先頭のコミットが変わりました"]);
     const merged = gh(
       "-X",

@@ -125,6 +125,13 @@ export function setupFileTest(repo, files = []) {
   return (file) => list.some((re) => re.test(file)) || pinned.has(file);
 }
 
+/** 確かめの仕組みのファイルを変えたPRで、レビューの記録に要る行 */
+export const setupReviewLine = "- 確かめの変更：緩んでいない";
+
+/** 確かめの仕組みを変えたのに、レビューの記録にその行が無い時の文。PRの記録と、マージの道具（pr.mjs）で同じものを使う */
+export const setupReviewProblem = (setupChanged) =>
+  `S10：確かめの仕組みのファイル（${setupChanged.join("、")}）を変えています。レビューの記録に「${setupReviewLine}」が要ります`;
+
 /** レビューのコメントから、レビューの記録を読む */
 export function parseReview(text) {
   if (!/^## レビューの記録/m.test(text ?? "")) return undefined;
@@ -438,11 +445,8 @@ export function problems({
   if (latest.result !== "問題なし")
     found.push(`S10：最後のレビューの結果が「${latest.result ?? "無し"}」です`);
   const setupChanged = prFiles.filter(isSetupFile);
-  if (setupChanged.length > 0 && latest.checkSetup !== "緩んでいない") {
-    found.push(
-      `S10：確かめの仕組みのファイル（${setupChanged.join("、")}）を変えています。レビューの記録に「- 確かめの変更：緩んでいない」が要ります`,
-    );
-  }
+  if (setupChanged.length > 0 && latest.checkSetup !== "緩んでいない")
+    found.push(setupReviewProblem(setupChanged));
   if (!latest.commit) {
     found.push("S10：見たコミットが書いてありません");
   } else {
