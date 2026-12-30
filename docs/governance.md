@@ -3,7 +3,7 @@
 kynt-ai と kynt-ai-team の両方で守る、役割、オーナーとのやり取り、承認、レビュー、記録、費用の節約の決まりの正本です。
 作業の前に読みます。製品の作りと公開の決まりは [kynt-ai の Agent.md](https://github.com/goataka/kynt-ai/blob/main/Agent.md) にあります。
 
-2026-12-30 に、Agent.md から移しました。決裁基準を承認済みの [0054](records/decisions/0054-release-by-criteria.md) に合わせたほかは、決まりの中身を変えていません。出どころはオーナーの指示（2026-12-29 19:55）「統制はteamに。」
+2026-12-30 に、Agent.md から移しました。決裁基準を承認済みの [0054](records/decisions/0054-release-by-criteria.md) に合わせ、「公開の判断」と「質問や依頼を書いた後も」の2行を足したほかは、決まりの中身を変えていません。出どころはオーナーの指示（2026-12-29 19:55）「統制はteamに。」
 
 ## 目次
 
@@ -48,7 +48,7 @@ kynt-ai と kynt-ai-team の両方で守る、役割、オーナーとのやり�
     - 公開とライセンス：リポジトリの公開範囲、ライセンス、製品名
     - 承認の仕組み：決裁基準や承認の流れ、オーナーとAIの役割分担の変更。公開の基準を減らすか緩めること
   - 決裁基準と記録の変更：決裁基準そのものと、意思決定の記録の変更には、オーナーの承認が要る
-  - 公開の判断：基準と判定で決め、オーナーの承認は要らない。未達を残して公開する時だけ要る
+  - 公開の判断：基準と判定で決め、オーナーの承認は要らない。要るのは、未達を残して公開する時と、公開の翌日までの判定の照らし合わせが合わなかった次の版（0054）
   - 基準に当たらないこと：オーナーに聞かずに進め、作業記録に残す。逸脱しない範囲で、できるだけ自走する
   - 【必ず守る】承認のPRを出す前に、[承認のPRの出し方](https://github.com/goataka/kynt-ai/blob/main/.claude/rules/approval-pr.md)を必ず読む：記録の書き方、承認の方法、未決を残さないこと、まとめ方、参考資料の扱いを書いてある
   - 承認できる人：オーナーの goataka だけ。goabot のApproveは承認にならない。承認の対象は、kynt-ai と kynt-ai-team の両方の、意思決定の記録のフォルダ（docs/records/decisions）と .github/CODEOWNERS だけとする。根拠は[0041](records/decisions/0041-owner-approval-for-decisions-folder.md)、[0042](records/decisions/0042-codeowners-under-owner-approval.md)と[0055](records/decisions/0055-governance-in-team-repo.md)
