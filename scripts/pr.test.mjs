@@ -15,6 +15,7 @@ import {
   withGuard,
   withReviewStep,
   startInputs,
+  startNumberProblem,
 } from "./pr.mjs";
 
 describe("出す前に動かす試験", () => {
@@ -269,6 +270,33 @@ describe("着手の知らせの引数", () => {
     expect(startInputs(args)).toEqual({
       problems: [expect.stringContaining("送っていません")],
     });
+  });
+});
+
+describe("番号だけの着手の知らせ", () => {
+  const priorities = [
+    "| 要件 | 内容 | 点数 |",
+    "| --- | --- | --- |",
+    "| 新-9 | 表を見る | 12 |",
+    "| 新-97 | 新-88 の続き | 10 |",
+  ].join("\n");
+
+  it("main の候補の表にある番号は送れる。番号の無い知らせは、表を見ない", () => {
+    expect(startNumberProblem("新-97", priorities)).toBeUndefined();
+    expect(startNumberProblem(undefined, "")).toBeUndefined();
+  });
+
+  it("表に行の無い番号は、送る前に止めて、代わりの出し方を言う（kynt-ai の D-100）", () => {
+    // 文の中に出てくるだけの番号や、頭が同じ別の番号では通さない
+    for (const number of ["新-88", "新-95"]) {
+      const problem = startNumberProblem(number, priorities);
+      expect(problem).toContain(`${number} の行は、まだ main`);
+      expect(problem).toContain("3つで知らせます");
+    }
+    expect(startNumberProblem("新-9", priorities)).toBeUndefined();
+    expect(
+      startNumberProblem("新-9", priorities.replace("| 新-9 |", "| 新-90 |")),
+    ).toBeTruthy();
   });
 });
 
