@@ -149,6 +149,18 @@ export function oldPartsUsable({ now, judged }) {
   return { usable: added.length > 0 && dropped.length === 0, gone: removed };
 }
 
+/**
+ * npx が、作業場所に無い部品を npm から自分で取ってきて動かすのを止める。取ってくる版はロックファイルと関わらず、判定も通らない
+ * 根拠：2026-12-30 18:36、部品を入れる前の場所で npx vitest を動かし、判定していない版の部品が6つ、置かれて動いた
+ * リポジトリの .npmrc は部品の確かめ（parts.mjs）で禁じているので、作業場所の npm の設定に書く
+ */
+export function stopNpxFetch(env = process.env) {
+  execFileSync("npm", ["config", "set", "yes=false", "--location=user"], {
+    env,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+}
+
 function problemsHere() {
   const git = (...args) => run("git", args).trim();
   const repo = /goataka\/(kynt-ai(?:-team)?)(?:\.git)?$/.exec(
@@ -183,6 +195,8 @@ if (isMain(import.meta.url)) {
   if (![".", "workspace-tools"].includes(dir))
     stop(["場所は、何も書かないか workspace-tools のどちらかです"]);
   if (!args.includes("--check")) {
+    // 部品を入れられずに止まる時も効くよう、先に行う
+    stopNpxFetch();
     const problems = problemsHere();
     if (problems.length > 0)
       stop([

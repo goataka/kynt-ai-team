@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import {
   installProblems,
   leftovers,
   oldPartsUsable,
+  stopNpxFetch,
 } from "./parts-install.mjs";
 
 const part = (name, version = "1.0.0", more = {}) => ({
@@ -154,5 +156,31 @@ describe("前の版の部品のまま、版を上げるPRを出してよいか",
       usable: true,
       gone: ["b"],
     });
+  });
+});
+
+describe("npx が、判定していない部品を取ってくるのを止める", () => {
+  it("作業場所の npm の設定を、尋ねずに取ってくる形から、取ってこない形に変える", () => {
+    const home = mkdtempSync(join(tmpdir(), "npx-"));
+    const env = {
+      PATH: process.env.PATH,
+      HOME: home,
+      npm_config_userconfig: join(home, ".npmrc"),
+    };
+    // npx は、この設定が false なら、足りない部品を取らずに「no YES option」で終わる（npm の libnpmexec）
+    const setting = () =>
+      execFileSync("npm", ["config", "get", "yes"], {
+        cwd: home,
+        env,
+        encoding: "utf8",
+      }).trim();
+    try {
+      expect(setting()).not.toBe("false");
+      stopNpxFetch(env);
+      stopNpxFetch(env);
+      expect(setting()).toBe("false");
+    } finally {
+      rmSync(home, { recursive: true });
+    }
   });
 });
