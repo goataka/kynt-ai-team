@@ -1,4 +1,13 @@
-import { checkPassed, installProblems, leftovers } from "./parts-install.mjs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  checkPassed,
+  installedLeftovers,
+  installProblems,
+  leftovers,
+  oldPartsUsable,
+} from "./parts-install.mjs";
 
 const part = (name, version = "1.0.0", more = {}) => ({
   name,
@@ -102,4 +111,48 @@ it("CI の結果は、通った時だけ通ったと数え、push していな�
       throw new Error("No commit found for SHA (HTTP 422)");
     }),
   ).toBe(false);
+});
+
+it("版を上げるPRの初めの push では、判定を済ませた前の版だけを、残り物と数えない", () => {
+  const lockOf = (id) =>
+    `lockfileVersion: '9.0'\n\npackages:\n\n  ${id}:\n    resolution: {integrity: sha512-x==}\n`;
+  const dir = mkdtempSync(join(tmpdir(), "parts-"));
+  try {
+    writeFileSync(join(dir, "pnpm-lock.yaml"), lockOf("a@2.0.0"));
+    const store = join(dir, "node_modules", ".pnpm");
+    mkdirSync(join(store, "a@1.0.0"), { recursive: true });
+    const judged = () => lockOf("a@1.0.0");
+    expect(installedLeftovers([dir])).toEqual(["a@1.0.0"]);
+    expect(installedLeftovers([dir], judged)).toEqual([]);
+    // 判定を済ませた版にも無い部品（kynt-ai の D-088）は、今までどおり見つける
+    mkdirSync(join(store, "bad@1.0.0"));
+    expect(installedLeftovers([dir], judged)).toEqual(["bad@1.0.0"]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+describe("前の版の部品のまま、版を上げるPRを出してよいか", () => {
+  const old = lock(part("a"), part("b"));
+  const may = (now, judged = old) => oldPartsUsable({ now, judged }).usable;
+
+  it("新しい版がある時だけ使える", () => {
+    expect(may(lock(part("a", "2.0.0"), part("b")))).toBe(true);
+    expect(may(old)).toBe(false);
+  });
+
+  it("部品を外すPRでは使えず、残っていれば今までどおり止まる（kynt-ai の D-088）", () => {
+    expect(may(lock(part("a")))).toBe(false);
+    // 版を上げるのと一緒に外す時も同じ
+    expect(may(lock(part("a", "2.0.0")))).toBe(false);
+  });
+
+  it("上げた部品が使わなくなった部品は、名前を出す", () => {
+    const judged = { ...old, direct: new Map([["a", new Set(["1.0.0"])]]) };
+    const now = lock(part("a", "2.0.0"));
+    expect(oldPartsUsable({ now, judged })).toEqual({
+      usable: true,
+      gone: ["b"],
+    });
+  });
 });

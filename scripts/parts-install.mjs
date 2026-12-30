@@ -71,15 +71,23 @@ export function leftovers(folders, parts) {
     .map(({ name, version }) => `${name}@${version}`);
 }
 
-/** 作業場所に残っている、ロックファイルに無い部品 */
-export function installedLeftovers(dirs = [".", "workspace-tools"]) {
+/**
+ * 作業場所に残っている、ロックファイルに無い部品
+ * judgedLock(場所) は、判定を済ませたもう1つのロックファイルの中身。版を上げるPRの初めの push では、前の版の部品がまだ作業場所にある
+ */
+export function installedLeftovers(
+  dirs = [".", "workspace-tools"],
+  judgedLock = () => "",
+) {
   return dirs.flatMap((dir) => {
     const store = join(dir, "node_modules", ".pnpm");
     const lock = join(dir, "pnpm-lock.yaml");
     if (!existsSync(store) || !existsSync(lock)) return [];
     return leftovers(
       readdirSync(store),
-      parseLockfile(readFileSync(lock, "utf8")).parts,
+      [readFileSync(lock, "utf8"), judgedLock(lock)]
+        .filter((text) => text !== "")
+        .flatMap((text) => parseLockfile(text).parts),
     );
   });
 }
@@ -110,12 +118,8 @@ export function checkPassed(
   }
 }
 
-function problemsHere() {
-  const git = (...args) => run("git", args).trim();
-  const repo = /goataka\/(kynt-ai(?:-team)?)(?:\.git)?$/.exec(
-    git("remote", "get-url", "origin"),
-  )?.[1];
-  if (!repo) return ["kynt-ai か kynt-ai-team の中で動かします"];
+/** main で部品の判定を済ませた、いちばん新しいコミット。手元に無ければ取ってくる */
+export function judgedCommit(repo) {
   const state = JSON.parse(
     run("gh", [
       "api",
@@ -128,8 +132,30 @@ function problemsHere() {
   try {
     run("git", ["cat-file", "-e", `${commit}^{commit}`], { stdio: "ignore" });
   } catch {
-    git("fetch", "-q", "origin", commit);
+    run("git", ["fetch", "-q", "origin", commit]);
   }
+  return commit;
+}
+
+/**
+ * 版を上げるPRの初めの push で、判定を済ませた前の版の部品のまま確かめてよいか
+ * 使えるのは、まだ入れられない新しい版がある時だけ。外すだけのPRは、CI を待たずに入れ直せるので、残っていれば止める
+ * 直に選んだ部品を外すPRにも使わない。基準を満たさないので外す部品が、動いたままになる（kynt-ai の D-088）。「報告を済ませた」は「すべて満たした」ではない
+ * gone は、版が替わるのでなく、名前ごと無くなる部品
+ */
+export function oldPartsUsable({ now, judged }) {
+  const { added, removed } = changedParts(judged.parts, now.parts);
+  const dropped = [...judged.direct.keys()].filter((n) => !now.direct.has(n));
+  return { usable: added.length > 0 && dropped.length === 0, gone: removed };
+}
+
+function problemsHere() {
+  const git = (...args) => run("git", args).trim();
+  const repo = /goataka\/(kynt-ai(?:-team)?)(?:\.git)?$/.exec(
+    git("remote", "get-url", "origin"),
+  )?.[1];
+  if (!repo) return ["kynt-ai か kynt-ai-team の中で動かします"];
+  const commit = judgedCommit(repo);
   const files = [...lockfiles, ledgerPath].filter((f) => existsSync(f));
   return installProblems({
     now: readParts(),
