@@ -221,6 +221,18 @@ describe("マージの前の確かめ", () => {
     expect(landProblems({ pull, reviews }).join()).toContain(message);
   });
 
+  it("main と重なっている時は、確かめを待たずに止まる", () => {
+    const at = (mergeable_state) =>
+      landProblems({
+        pull: { ...pull, mergeable_state },
+        reviews: [review("問題なし")],
+      }).join();
+    expect(at("dirty")).toContain("main と重なっています");
+    // 確かめの途中（blocked）と計算の前（unknown）は、今までどおり待つ
+    expect(at("blocked")).toBe("");
+    expect(at("unknown")).toBe("");
+  });
+
   const words = (state, association, login, at) => ({
     id: 9,
     user: { login },

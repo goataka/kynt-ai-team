@@ -145,6 +145,11 @@ export function landProblems({ pull, reviews, comments = [] }) {
     found.push(
       "先が main ではありません。リリースPRはこのコマンドで入れません",
     );
+  // 重なったPRでは pull_request の確かめが動かない。待っても終わらないので、先に止める
+  if (pull.mergeable_state === "dirty")
+    found.push(
+      "main と重なっています。main を取り込んで直し、もう一度レビューを受けます",
+    );
   const last = lastReview(reviews);
   found.push(
     ...blockingReviews(reviews, last).map(
@@ -500,6 +505,11 @@ function open(noteFile) {
 function land(number) {
   const path = `repos/${repo}/pulls/${number}`;
   let pull = gh(path);
+  // ほかのPRを入れた直後は、main と重なるかを GitHub がまだ計算していない
+  for (let i = 0; i < 5 && pull.mergeable === null; i += 1) {
+    pause(2);
+    pull = gh(path);
+  }
   const readReviews = () => {
     const reviews = gh(`${path}/reviews?per_page=100`);
     const since = new Date(lastReview(reviews)?.at ?? 0).toISOString();

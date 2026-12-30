@@ -602,6 +602,15 @@ describe("報告", () => {
     });
     expect(text).toContain("**結果**：すべて満たす");
     expect(text).toContain("**新しく加わった部品**：1件（part）");
+    // 部品を外しただけの時は、版の更新と書かない
+    const removal = reportText({
+      title: "題",
+      direct: [],
+      others: [],
+      removed: ["old"],
+    });
+    expect(removal).toContain("**新しく加わった部品**：無い\n");
+    expect(removal).toContain("**無くなった部品**：1件（old）");
     const failing = reportText({ title: "題", direct: [good], others: [bad] });
     expect(failing).toContain("**結果**：1件が満たさないか、確かめられない");
     expect(failing).toContain('- bad@1.0.0：ライセンスを満たさない。"GPL-3.0"');
