@@ -22,6 +22,7 @@
     "pr:ready": "node scripts/check-review-ready.mjs"
   },
   "devDependencies": {
+    "markdownlint": "^0.42.2",
     "markdownlint-cli": "^0.50.1",
     "prettier": "^3.10.3",
     "secretlint": "^15.1.0",
