@@ -219,6 +219,8 @@ describe("PRの記録の欠け", () => {
     expect(isSetup("workspace-tools/package.json")).toBe(true);
     // 確かめの中身を決める設定。根元に置いた設定が増えた時に、数え忘れない
     const notSetup = new Set([
+      // git の作業場所（worktree）では、.git がフォルダでなくファイルになる。リポジトリには入らない
+      ".git",
       ".gitattributes",
       ".gitignore",
       "Agent.md",
@@ -233,12 +235,6 @@ describe("PRの記録の欠け", () => {
     // 手順をまとめた動作も、ワークフローと同じに扱う
     for (const repo of ["goataka/kynt-ai", "goataka/kynt-ai-team"])
       expect(setupFileTest(repo)(".github/actions/team/action.yml")).toBe(true);
-  });
-
-  it("kynt-ai の公開の判定が読み込む、一覧を最後まで読む道具も、確かめの仕組みのファイルに数える（D-095）", () => {
-    const isSetup = setupFileTest("goataka/kynt-ai");
-    expect(isSetup("scripts/all-pages.mjs")).toBe(true);
-    expect(isSetup("scripts/all-pages.test.mjs")).toBe(false);
   });
 
   it("kynt-ai では、固定したコミットの行を変えることも、確かめの変更に数える", () => {

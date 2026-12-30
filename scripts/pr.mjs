@@ -342,12 +342,11 @@ function takeRoutine(task) {
   const git = gitIn(process.cwd());
   git("fetch", "-q", "origin", "main");
   const reason = whyNotTake(git);
-  if (reason) {
-    console.log(
-      `${reason}、「${task}」は当てていません。入れ直す時は、新しいブランチで動かします`,
-    );
-    return;
-  }
+  // 知らせだけを出して進むと、当たったと思い込んだまま記録する（kynt-ai の #697 で2回起きた。版 0.13.0 の振り返りの RT-44）
+  if (reason)
+    fail([
+      `${reason}、「${task}」は当てられません。当てる時は、新しいブランチで動かします。もう当ててあるか、当てずに出す時は、メモの「取り込む」の行を消します`,
+    ]);
   if (numbers) return takePulls(git, numbers);
   run("git", ["fetch", "-q", "origin", "routine"]);
   const show = (path) =>
@@ -379,6 +378,13 @@ function takeRoutine(task) {
     `「${task}」の差分（main の ${show(`${task}.base`).toString().slice(0, 7)} で作ったもの）を当てました：\n${taken.join("\n")}`,
   );
 }
+
+/**
+ * 出す前に scripts の試験を全部動かすか。scripts を変えた時と、使う道具の版（package.json）を変えた時
+ * 関わる試験だけを動かして出し、ほかの試験が CI で落ちて、公開の直しが約20分延びた（kynt-ai の #700。版 0.13.0 の振り返りの RT-46）
+ */
+export const needsScriptTests = (files) =>
+  files.some((file) => file.startsWith("scripts/") || file === "package.json");
 
 /**
  * 作業場所の部品がロックファイルと違う時に pnpm が止まる守りを外す設定を、環境から消す
@@ -452,6 +458,21 @@ export function open(noteFile) {
     );
     check("lint", "pnpm", ["-s", "run", "lint"]);
     check("型の確かめ", "pnpm", ["-s", "run", "--if-present", "typecheck"]);
+    const files = run("git", [
+      "diff",
+      "--name-only",
+      "--merge-base",
+      "origin/main",
+    ]);
+    if (needsScriptTests(files.split("\n")))
+      // npx は、判定していない版を取ってこない形で動かす（kynt-ai の D-093）
+      check("scripts の試験", "npx", [
+        "--no",
+        "--",
+        "vitest",
+        "run",
+        "scripts",
+      ]);
   };
   const bodyFile = join(tmpdir(), `pr-body-${name}.md`);
   // 本文の欠けに、コミットした後で気づくと、直しのたびにコミットが増え、着手の知らせも遅れになる。コミットの前と後の両方で確かめる

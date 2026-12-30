@@ -88,7 +88,7 @@ export const checkSetupFiles = [
   /^\.github\/rulesets\//,
   /^\.github\/CODEOWNERS$/,
   // 公開の判定（release-criteria）と、それが読み込むもの、基準10の記録を作るもの（記録 0054）
-  /^scripts\/(release-criteria|release-prs|check-release-info|check-ac-matrix|check-compliance-tests|check-limits|changes|check-security|security-audit-report|exec-buffer|all-pages)\.mjs$/,
+  /^scripts\/(release-criteria|release-prs|check-release-info|check-ac-matrix|check-compliance-tests|check-limits|changes|check-security|security-audit-report|exec-buffer)\.mjs$/,
 ];
 
 /** 同じく、このリポジトリ（kynt-ai-team）の分。スクリプトは、どれも両方のリポジトリの確かめと道具なので、試験のほかは全部 */
