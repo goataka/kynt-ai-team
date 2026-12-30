@@ -7,7 +7,7 @@
 
 ## 今の状態
 
-意思決定の記録（0001 からの写しと、0055 からの記録）、[開発の手順](docs/process.md)、[役割と点検](docs/team-roles.md)、[リリースの振り返りの観点](docs/release-retrospective.md)、[開発の会話の引き継ぎ書](docs/handoff.md)と、それを確かめるスクリプトと道具があります。kynt-ai にまだ残るのは、Agent.md の統制の部分とスプリントの記録です。移すものと順番は[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)にあります。
+意思決定の記録（0001 からの写しと、0055 からの記録）、[開発の手順](docs/process.md)、[役割と点検](docs/team-roles.md)、[リリースの振り返りの観点](docs/release-retrospective.md)、[開発の会話の引き継ぎ書](docs/handoff.md)と、それを確かめるスクリプトと道具があります。役割、承認、記録などの[統制の決まり](docs/governance.md)と、[スプリントの板](docs/sprint-board.md)も置き、[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md)で移すと決めたものは、すべて移しました。スプリントごとの目標と振り返りは、kynt-ai の作業記録に書きます。
 
 ## 見る所
 
@@ -17,9 +17,10 @@
 | 開発の進め方、レビューの分離、スプリント | [開発の手順](docs/process.md) |
 | 差し戻しを減らす案、返事を待つ工程を減らす案 | [差し戻しと再レビューの理由](docs/references/rework-causes.md)、[オーナーの返事を待つ工程](docs/references/owner-waits.md) |
 | 毎日の作業、使用量、完了と未完了 | [日次レポート](https://github.com/goataka/kynt-ai/blob/reports/daily-report.md)（自動） |
-| 今の状況、スプリントの目標 | [状況の要約](https://github.com/goataka/kynt-ai/blob/reports/status-digest.md)（自動） |
+| スプリントの目標、振り返り、次に良くするもの | [スプリントの板](docs/sprint-board.md) |
+| 今の状況 | [状況の要約](https://github.com/goataka/kynt-ai/blob/reports/status-digest.md)（自動） |
 | 決めたこと | [意思決定の記録](docs/records/README.md)。ここに置くことは、[0055](docs/records/decisions/0055-governance-in-team-repo.md) でオーナーが承認した |
-| AIが守る決まり | [Agent.md](https://github.com/goataka/kynt-ai/blob/main/Agent.md) と、このリポジトリの [Agent.md](Agent.md) |
+| AIが守る決まり | [統制の決まり](docs/governance.md)、製品の作りの決まりは [kynt-ai の Agent.md](https://github.com/goataka/kynt-ai/blob/main/Agent.md)、このリポジトリだけのことは [Agent.md](Agent.md) |
 
 ## 守り
 
