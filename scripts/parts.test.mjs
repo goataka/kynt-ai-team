@@ -130,7 +130,10 @@ describe("ロックファイルを読む", () => {
       "@types/react",
       "kynt-ai-team",
     ]);
-    expect(direct.get("react-dom")).toEqual({ version: "19.3.1", shipped: true });
+    expect(direct.get("react-dom")).toEqual({
+      version: "19.3.1",
+      shipped: true,
+    });
   });
 
   it("画面に入る部品は、dependencies からたどれるものだけ", () => {
@@ -141,25 +144,68 @@ describe("ロックファイルを読む", () => {
 describe("すべての部品の基準", () => {
   it("満たすものは、6つとも満たす", () => {
     const judged = any(part, info());
-    expect(Object.keys(judged).sort()).toEqual([...criteria.slice(0, 6)].sort());
+    expect(Object.keys(judged).sort()).toEqual(
+      [...criteria.slice(0, 6)].sort(),
+    );
     expect(results(judged)).toEqual({});
   });
 
   it.each([
-    ["npm の外", { ...part, tarball: "https://example.com/a.tgz" }, info(), "配布元"],
-    ["ほかの人の GitHub", { ...part, tarball: `https://codeload.github.com/evil/kynt-ai-team/tar.gz/${"a".repeat(40)}` }, info(), "配布元"],
-    ["改ざんを見つける値が無い", { ...part, integrity: undefined }, info(), "固定"],
+    [
+      "npm の外",
+      { ...part, tarball: "https://example.com/a.tgz" },
+      info(),
+      "配布元",
+    ],
+    [
+      "ほかの人の GitHub",
+      {
+        ...part,
+        tarball: `https://codeload.github.com/evil/kynt-ai-team/tar.gz/${"a".repeat(40)}`,
+      },
+      info(),
+      "配布元",
+    ],
+    [
+      "改ざんを見つける値が無い",
+      { ...part, integrity: undefined },
+      info(),
+      "固定",
+    ],
     ["弱い値", { ...part, integrity: "sha1-x" }, info(), "固定"],
-    ["脆弱性", part, info({ advisories: [{ severity: "high", title: "穴" }] }), "脆弱性"],
-    ["ライセンスが無い", part, info({ meta: { license: undefined } }), "ライセンス"],
-    ["使えないライセンス", part, info({ meta: { license: "GPL-3.0" } }), "ライセンス"],
-    ["公開から6日", part, info({ time: { "1.0.0": "2026-12-24T00:00:00Z" } }), "日数"],
+    [
+      "脆弱性",
+      part,
+      info({ advisories: [{ severity: "high", title: "穴" }] }),
+      "脆弱性",
+    ],
+    [
+      "ライセンスが無い",
+      part,
+      info({ meta: { license: undefined } }),
+      "ライセンス",
+    ],
+    [
+      "使えないライセンス",
+      part,
+      info({ meta: { license: "GPL-3.0" } }),
+      "ライセンス",
+    ],
+    [
+      "公開から6日",
+      part,
+      info({ time: { "1.0.0": "2026-12-24T00:00:00Z" } }),
+      "日数",
+    ],
   ])("%s は満たさない", (_, p, i, name) => {
     expect(results(any(p, i))).toEqual({ [name]: "満たさない" });
   });
 
   it("公開からちょうど7日は満たす", () => {
-    const judged = any(part, info({ time: { "1.0.0": "2026-12-23T00:00:00Z" } }));
+    const judged = any(
+      part,
+      info({ time: { "1.0.0": "2026-12-23T00:00:00Z" } }),
+    );
     expect(results(judged)).toEqual({});
   });
 
@@ -201,15 +247,34 @@ describe("直に選ぶ部品の基準", () => {
   });
 
   it("台帳に無ければ、5つとも満たさない", () => {
-    expect(Object.keys(results(judgeDirect(part, info(), undefined, now)))).toHaveLength(5);
+    expect(
+      Object.keys(results(judgeDirect(part, info(), undefined, now))),
+    ).toHaveLength(5);
   });
 
   it.each([
-    ["npm にリポジトリが無い", info({ meta: { repository: undefined } }), "満たさない"],
-    ["別のリポジトリ", info({ meta: { repository: "github.com/evil/part" } }), "満たさない"],
+    [
+      "npm にリポジトリが無い",
+      info({ meta: { repository: undefined } }),
+      "満たさない",
+    ],
+    [
+      "別のリポジトリ",
+      info({ meta: { repository: "github.com/evil/part" } }),
+      "満たさない",
+    ],
     ["証明が別のリポジトリ", info({ builtFrom: "evil/part" }), "満たさない"],
     ["あまり使われていない", info({ downloads: 9_999 }), "満たさない"],
-    ["新しすぎる", info({ time: { created: "2026-06-01T00:00:00Z", "1.0.0": "2026-12-01T00:00:00Z" } }), "満たさない"],
+    [
+      "新しすぎる",
+      info({
+        time: {
+          created: "2026-06-01T00:00:00Z",
+          "1.0.0": "2026-12-01T00:00:00Z",
+        },
+      }),
+      "満たさない",
+    ],
     ["数を読めない", info({ downloads: undefined }), "確かめられない"],
   ])("本物：%s", (_, i, result) => {
     expect(results(judgeDirect(part, i, entry, now))).toEqual({ 本物: result });
@@ -221,13 +286,26 @@ describe("直に選ぶ部品の基準", () => {
   });
 
   it.each([
-    ["使わない案内", info({ meta: { deprecated: "別のものへ" } }), "満たさない"],
-    ["開発が終わった", info({ repository: { archived: true, pushed_at: "2026-12-01T00:00:00Z" } }), "満たさない"],
+    [
+      "使わない案内",
+      info({ meta: { deprecated: "別のものへ" } }),
+      "満たさない",
+    ],
+    [
+      "開発が終わった",
+      info({
+        repository: { archived: true, pushed_at: "2026-12-01T00:00:00Z" },
+      }),
+      "満たさない",
+    ],
     ["リポジトリを読めない", info({ repository: undefined }), "確かめられない"],
     [
       "2年より前",
       info({
-        time: { created: "2020-01-01T00:00:00Z", "1.0.0": "2024-01-01T00:00:00Z" },
+        time: {
+          created: "2020-01-01T00:00:00Z",
+          "1.0.0": "2024-01-01T00:00:00Z",
+        },
         repository: { pushed_at: "2024-06-01T00:00:00Z" },
       }),
       "満たさない",
@@ -236,10 +314,13 @@ describe("直に選ぶ部品の基準", () => {
     expect(results(judgeDirect(part, i, entry, now))).toEqual({ 保守: result });
   });
 
-  it.each(["purpose", "sends", "cost"])("台帳の %s が空なら、満たさない", (key) => {
-    const judged = judgeDirect(part, info(), { ...entry, [key]: " " }, now);
-    expect(Object.values(results(judged))).toEqual(["満たさない"]);
-  });
+  it.each(["purpose", "sends", "cost"])(
+    "台帳の %s が空なら、満たさない",
+    (key) => {
+      const judged = judgeDirect(part, info(), { ...entry, [key]: " " }, now);
+      expect(Object.values(results(judged))).toEqual(["満たさない"]);
+    },
+  );
 });
 
 describe("npm の外の道具", () => {
@@ -250,7 +331,10 @@ describe("npm の外の道具", () => {
     sha256: "0".repeat(64),
   };
   const found = {
-    repository: { pushed_at: "2026-12-01T00:00:00Z", license: { spdx_id: "MIT" } },
+    repository: {
+      pushed_at: "2026-12-01T00:00:00Z",
+      license: { spdx_id: "MIT" },
+    },
     release: { published_at: "2026-11-01T00:00:00Z" },
     advisories: [],
   };
@@ -262,8 +346,11 @@ describe("npm の外の道具", () => {
   });
 
   it("別のリポジトリのリリースと、sha256 の無いものは、満たさない", () => {
-    const url = "https://github.com/evil/part/releases/download/v1.2.3/part.tar.gz";
-    expect(results(judgeBinary({ ...binary, url, sha256: "" }, found, now))).toEqual({
+    const url =
+      "https://github.com/evil/part/releases/download/v1.2.3/part.tar.gz";
+    expect(
+      results(judgeBinary({ ...binary, url, sha256: "" }, found, now)),
+    ).toEqual({
       配布元: "満たさない",
       固定: "満たさない",
     });
@@ -288,9 +375,16 @@ describe("差と台帳", () => {
 
   it("加わったものと版の変わったものを判定し、新しい名前を分けて出す", () => {
     const before = [part, own("a"), { name: "old", version: "1.0.0" }];
-    const after = [{ ...part, version: "1.1.0" }, own("b"), { name: "new", version: "1.0.0" }];
+    const after = [
+      { ...part, version: "1.1.0" },
+      own("b"),
+      { name: "new", version: "1.0.0" },
+    ];
     const { added, fresh, removed } = changedParts(before, after);
-    expect(added.map((p) => `${p.name}@${p.version}`)).toEqual(["part@1.1.0", "new@1.0.0"]);
+    expect(added.map((p) => `${p.name}@${p.version}`)).toEqual([
+      "part@1.1.0",
+      "new@1.0.0",
+    ]);
     expect(fresh).toEqual(["new"]);
     expect(removed).toEqual(["old"]);
   });
@@ -308,11 +402,18 @@ describe("差と台帳", () => {
   it("スクリプトを動かす設定を見つける", () => {
     expect(allowsScripts("minimumReleaseAge: 10080\n", {})).toBe(false);
     expect(allowsScripts("onlyBuiltDependencies:\n  - a\n", {})).toBe(true);
-    expect(allowsScripts("", { pnpm: { onlyBuiltDependencies: ["a"] } })).toBe(true);
+    expect(allowsScripts("", { pnpm: { onlyBuiltDependencies: ["a"] } })).toBe(
+      true,
+    );
   });
 
   it("リポジトリの書き方をそろえる", () => {
-    for (const url of ["git+https://github.com/A/b.git", "git://github.com/a/b.git", "https://github.com/a/b/tree/main/x", "git@github.com:a/b.git"])
+    for (const url of [
+      "git+https://github.com/A/b.git",
+      "git://github.com/a/b.git",
+      "https://github.com/a/b/tree/main/x",
+      "git@github.com:a/b.git",
+    ])
       expect(githubRepo(url)).toBe("a/b");
     expect(githubRepo("https://gitlab.com/a/b")).toBeUndefined();
     expect(githubRepo(undefined)).toBeUndefined();
@@ -320,11 +421,22 @@ describe("差と台帳", () => {
 });
 
 describe("報告", () => {
-  const good = { id: "part@1.0.0", judged: { ...any(part, info()), ...judgeDirect(part, info(), entry, now) } };
-  const bad = { id: "bad@1.0.0", judged: any(part, info({ meta: { license: "GPL-3.0" } })) };
+  const good = {
+    id: "part@1.0.0",
+    judged: { ...any(part, info()), ...judgeDirect(part, info(), entry, now) },
+  };
+  const bad = {
+    id: "bad@1.0.0",
+    judged: any(part, info({ meta: { license: "GPL-3.0" } })),
+  };
 
   it("すべて満たす時と、満たさない時で、結果の行が変わる", () => {
-    const text = reportText({ title: "題", direct: [good], others: [], fresh: ["part"] });
+    const text = reportText({
+      title: "題",
+      direct: [good],
+      others: [],
+      fresh: ["part"],
+    });
     expect(text).toContain("**結果**：すべて満たす");
     expect(text).toContain("**新しく加わった部品**：1件（part）");
     const failing = reportText({ title: "題", direct: [good], others: [bad] });

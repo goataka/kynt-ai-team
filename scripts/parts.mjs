@@ -207,7 +207,11 @@ export function judgeDirect(part, info, entry, now) {
     費用: written(entry.cost),
   };
   if (part.tarball && ownTarball.test(part.tarball))
-    return { ...judged, 本物: ok("自分たちのもの"), 保守: ok("自分たちのもの") };
+    return {
+      ...judged,
+      本物: ok("自分たちのもの"),
+      保守: ok("自分たちのもの"),
+    };
   const source = githubRepo(entry.source);
   const meta = info.versions?.[part.version];
   const listed = githubRepo(meta?.repository?.url ?? meta?.repository);
@@ -288,7 +292,9 @@ export function judgeBinary(entry, info, now) {
         : ng(`公開から${age}日`),
     スクリプト: ok("入れる時に動くものは無い"),
     用途: written(entry.purpose),
-    本物: source ? ok("公式のリポジトリのリリース") : ng("公式のリポジトリが無い"),
+    本物: source
+      ? ok("公式のリポジトリのリリース")
+      : ng("公式のリポジトリが無い"),
     保守: maintenance(
       { publishedAt: info.release?.published_at },
       info.repository,
@@ -315,7 +321,9 @@ export function reportText({
 }) {
   const bad = [...direct, ...others].filter((p) => failed(p.judged).length > 0);
   const cell = (j) =>
-    !j ? "-" : `${j.result}${j.note ? `（${j.note.replaceAll("|", "／")}）` : ""}`;
+    !j
+      ? "-"
+      : `${j.result}${j.note ? `（${j.note.replaceAll("|", "／")}）` : ""}`;
   return [
     `## ${title}`,
     "",
@@ -346,7 +354,9 @@ export function reportText({
       "",
       "| 基準 | 結果と根拠 |",
       "| --- | --- |",
-      ...criteria.map((name, i) => `| ${i + 1} ${name} | ${cell(p.judged[name])} |`),
+      ...criteria.map(
+        (name, i) => `| ${i + 1} ${name} | ${cell(p.judged[name])} |`,
+      ),
     ]),
     ...(others.length > 0
       ? [
@@ -459,8 +469,7 @@ async function eachOf(items, work) {
 /** 深刻度が高い（high、critical）、その版に当たる脆弱性。読めなければ undefined */
 async function advisoriesOf(parts) {
   const body = {};
-  for (const { name, version } of parts)
-    (body[name] ??= []).push(version);
+  for (const { name, version } of parts) (body[name] ??= []).push(version);
   const found = await read(`${registry}/-/npm/v1/security/advisories/bulk`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -525,7 +534,10 @@ export const allowsScripts = (workspace, manifest) =>
 
 async function judge(now, targets, binaries) {
   const scripts = allowsScripts(
-    [at(undefined, "pnpm-workspace.yaml"), at(undefined, "workspace-tools/pnpm-workspace.yaml")].join("\n"),
+    [
+      at(undefined, "pnpm-workspace.yaml"),
+      at(undefined, "workspace-tools/pnpm-workspace.yaml"),
+    ].join("\n"),
     JSON.parse(at(undefined, "package.json") || "{}"),
   );
   const isDirect = (p) =>
@@ -618,7 +630,11 @@ if (isMain(import.meta.url)) {
       removed,
     });
     console.log(text);
-    if ([...judged.direct, ...judged.others].some((p) => failed(p.judged).length > 0))
+    if (
+      [...judged.direct, ...judged.others].some(
+        (p) => failed(p.judged).length > 0,
+      )
+    )
       problems.push("基準を満たさないか、確かめられない部品があります");
   }
   if (command === "check" && problems.length > 0) {
