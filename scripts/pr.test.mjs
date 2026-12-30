@@ -13,6 +13,7 @@ import {
   setupFilesIn,
   withGuard,
   withReviewStep,
+  startInputs,
 } from "./pr.mjs";
 
 const base = { branch: "chore/x", date: "2026-12-29", time: "20:10" };
@@ -227,6 +228,34 @@ describe("部品がロックファイルと違う時に止まる守り", () => {
     expect(open.toString()).toMatch(
       /^function open\(noteFile\) \{\s*withGuard\(process\.env\);/,
     );
+  });
+});
+
+describe("着手の知らせの引数", () => {
+  it("番号だけか、3つの文だけを送る", () => {
+    expect(startInputs(["新-97"])).toEqual({
+      problems: [],
+      inputs: { number: "新-97" },
+    });
+    expect(startInputs(["表を直す", "人事の担当", "読めない"])).toEqual({
+      problems: [],
+      inputs: { title: "表を直す", who: "人事の担当", reason: "読めない" },
+    });
+  });
+
+  it.each([
+    [["表を直す", "人事の担当", "読めない", "--help"]],
+    [["新-97", "--help"]],
+    [["--help"]],
+    [["新-97", "人事の担当", "読めない"]],
+    [["表を直す", "人事の担当"]],
+    [["表を直す", "", "読めない"]],
+    [["表を直す", "人事の担当", "読めない", "もう1つ"]],
+    [[]],
+  ])("送る前に止める：%j", (args) => {
+    expect(startInputs(args)).toEqual({
+      problems: [expect.stringContaining("送っていません")],
+    });
   });
 });
 
