@@ -4,6 +4,7 @@
 // 根拠：2026-12-20 から 12-26 の差し戻しを分けた結果（docs/references/rework-causes.md）
 import { execFileSync } from "node:child_process";
 import { failingChecks } from "./check-head-checks.mjs";
+import { allPages } from "./all-pages.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { currentRepo } from "./repo.mjs";
 import { isMain } from "./is-main.mjs";
@@ -72,14 +73,7 @@ function main() {
   const run = (command, args) =>
     execFileSync(command, args, { encoding: "utf8", maxBuffer: execMaxBuffer });
   const gh = (path) => JSON.parse(run("gh", ["api", path]));
-  const pages = (path) => {
-    const all = [];
-    for (let page = 1; ; page += 1) {
-      const items = gh(`${path}?per_page=100&page=${page}`);
-      all.push(...items);
-      if (items.length < 100) return all;
-    }
-  };
+  const pages = (path, key) => allPages(gh, path, key);
   const readPull = () => gh(`repos/${repo}/pulls/${number}`);
   let pr = readPull();
   // 計算は数秒で終わるので、3秒おきに5回まで取り直す
@@ -88,9 +82,10 @@ function main() {
     pr = readPull();
   }
   const files = pages(`repos/${repo}/pulls/${number}/files`);
-  const checkRuns = gh(
-    `repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`,
-  ).check_runs;
+  const checkRuns = pages(
+    `repos/${repo}/commits/${pr.head.sha}/check-runs`,
+    "check_runs",
+  );
   const problems = readyProblems({
     checkRuns,
     mergeable: pr.mergeable,

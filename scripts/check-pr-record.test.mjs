@@ -235,6 +235,12 @@ describe("PRの記録の欠け", () => {
       expect(setupFileTest(repo)(".github/actions/team/action.yml")).toBe(true);
   });
 
+  it("kynt-ai の公開の判定が読み込む、一覧を最後まで読む道具も、確かめの仕組みのファイルに数える（D-095）", () => {
+    const isSetup = setupFileTest("goataka/kynt-ai");
+    expect(isSetup("scripts/all-pages.mjs")).toBe(true);
+    expect(isSetup("scripts/all-pages.test.mjs")).toBe(false);
+  });
+
   it("kynt-ai では、固定したコミットの行を変えることも、確かめの変更に数える", () => {
     const test = (patch, filename = "package.json") =>
       setupFileTest("goataka/kynt-ai", [{ filename, patch }])(filename);

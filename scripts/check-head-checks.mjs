@@ -3,6 +3,7 @@
 // リリースPRでオーナーに Approve を頼む前に使う。Approve の後と同じく「PRの記録」の最新の実行が success であることを求める
 // 根拠：版 0.9.0 で、「PRの記録」が下書きを外した時から落ちたまま Approve を頼んだ（不具合の記録 D-075）
 import { execFileSync } from "node:child_process";
+import { allPages } from "./all-pages.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { isMain } from "./is-main.mjs";
 
@@ -92,9 +93,11 @@ function main() {
       }),
     );
   const pr = gh(`repos/${repo}/pulls/${number}`);
-  const runs = gh(
-    `repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`,
-  ).check_runs;
+  const runs = allPages(
+    gh,
+    `repos/${repo}/commits/${pr.head.sha}/check-runs`,
+    "check_runs",
+  );
   const problems = failingChecks(runs);
   if (pr.draft)
     problems.push("下書きのままです。下書きを外すと「PRの記録」が動きます");
