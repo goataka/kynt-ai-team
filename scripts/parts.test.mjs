@@ -1,5 +1,6 @@
 import {
   allowsScripts,
+  changedEntries,
   changedParts,
   criteria,
   githubRepo,
@@ -10,8 +11,10 @@ import {
   licenseAllowed,
   parseLockfile,
   reportText,
+  settingProblems,
   shippedNames,
   shortReport,
+  unknownDirect,
 } from "./parts.mjs";
 
 const lock = `---
@@ -88,6 +91,7 @@ const info = (over = {}) => ({
     "1.0.0": {
       license: "MIT",
       repository: { url: "git+https://github.com/Owner/part.git" },
+      dist: { integrity: "sha512-x==" },
       ...over.meta,
     },
   },
@@ -138,6 +142,31 @@ describe("ロックファイルを読む", () => {
 
   it("画面に入る部品は、dependencies からたどれるものだけ", () => {
     expect([...shippedNames(lock)]).toEqual(["react-dom", "scheduler"]);
+  });
+
+  it("画面に入る部品が別名で使うものは、元の名前でたどる", () => {
+    const aliased = lock.replace(
+      "      scheduler: 0.30.0",
+      "      sch: scheduler@0.30.0",
+    );
+    expect([...shippedNames(aliased)]).toEqual(["react-dom", "scheduler"]);
+  });
+
+  it("別名や手元のフォルダで直に選んだものを見つける", () => {
+    expect(unknownDirect(parseLockfile(lock))).toEqual([]);
+    const swap = (version) =>
+      unknownDirect(
+        parseLockfile(
+          lock.replace(
+            "        version: 19.3.4",
+            `        version: ${version}`,
+          ),
+        ),
+      );
+    expect(swap("evil@1.0.0")[0]).toContain(
+      "@types/react が、別名か手元のもの",
+    );
+    expect(swap("link:../evil")).toHaveLength(1);
   });
 });
 
@@ -201,6 +230,11 @@ describe("すべての部品の基準", () => {
     expect(results(any(p, i))).toEqual({ [name]: "満たさない" });
   });
 
+  it("ロックファイルの値が、npm の記録の値と違えば、満たさない", () => {
+    const swapped = { ...part, integrity: "sha512-AAAA" };
+    expect(results(any(swapped, info()))).toEqual({ 固定: "満たさない" });
+  });
+
   it("公開からちょうど7日は満たす", () => {
     const judged = any(
       part,
@@ -217,6 +251,7 @@ describe("すべての部品の基準", () => {
 
   it("読めない時は、満たすにしない", () => {
     expect(results(any(part, {}))).toEqual({
+      固定: "確かめられない",
       脆弱性: "確かめられない",
       ライセンス: "確かめられない",
       日数: "確かめられない",
@@ -231,6 +266,14 @@ describe("licenseAllowed", () => {
     expect(licenseAllowed({ type: "MIT" }, true)).toBe(true);
     expect(licenseAllowed([{ type: "MIT" }], true)).toBe(true);
     expect(licenseAllowed("SEE LICENSE IN LICENSE", false)).toBe(false);
+  });
+
+  it("OR と AND の混ざる形は、読み違えないよう通さない", () => {
+    expect(licenseAllowed("GPL-2.0 AND (MIT OR Apache-2.0)", false)).toBe(
+      false,
+    );
+    expect(licenseAllowed("GPL-2.0 AND MIT OR Apache-2.0", false)).toBe(false);
+    expect(licenseAllowed("(MIT OR GPL-2.0) AND (MIT)", false)).toBe(false);
   });
 
   it("MPL-2.0 は、画面に入れない時だけ", () => {
@@ -278,6 +321,17 @@ describe("直に選ぶ部品の基準", () => {
     ["数を読めない", info({ downloads: undefined }), "確かめられない"],
   ])("本物：%s", (_, i, result) => {
     expect(results(judgeDirect(part, i, entry, now))).toEqual({ 本物: result });
+  });
+
+  it("本物：証明を読めない時は、使われる数で通さない", () => {
+    const judgeWith = (i) => results(judgeDirect(part, i, entry, now));
+    expect(judgeWith(info({ builtFrom: null }))).toEqual({
+      本物: "確かめられない",
+    });
+    const dist = { integrity: "sha512-x==", attestations: { url: "u" } };
+    expect(judgeWith(info({ meta: { dist } }))).toEqual({
+      本物: "確かめられない",
+    });
   });
 
   it("本物：証明があれば、使われる数は見ない", () => {
@@ -335,7 +389,15 @@ describe("npm の外の道具", () => {
       pushed_at: "2026-12-01T00:00:00Z",
       license: { spdx_id: "MIT" },
     },
-    release: { published_at: "2026-11-01T00:00:00Z" },
+    release: {
+      published_at: "2026-11-01T00:00:00Z",
+      assets: [
+        {
+          browser_download_url: binary.url,
+          digest: `sha256:${binary.sha256}`,
+        },
+      ],
+    },
     advisories: [],
   };
 
@@ -356,8 +418,15 @@ describe("npm の外の道具", () => {
     });
   });
 
+  it("公式のリリースの sha256 と違えば、満たさない", () => {
+    expect(
+      results(judgeBinary({ ...binary, sha256: "1".repeat(64) }, found, now)),
+    ).toEqual({ 固定: "満たさない" });
+  });
+
   it("GitHub を読めなければ、満たすにしない", () => {
     expect(results(judgeBinary(binary, {}, now))).toEqual({
+      固定: "確かめられない",
       脆弱性: "確かめられない",
       ライセンス: "確かめられない",
       日数: "確かめられない",
@@ -389,6 +458,30 @@ describe("差と台帳", () => {
     expect(removed).toEqual(["old"]);
   });
 
+  it("同じ版のまま、中身の値か取り先を替えたものも判定する", () => {
+    const locked = { ...part, integrity: "sha512-x==" };
+    for (const swapped of [
+      { ...locked, integrity: "sha512-AAAA" },
+      { ...locked, tarball: "https://evil.example/p.tgz" },
+    ])
+      expect(changedParts([locked], [swapped]).added).toEqual([swapped]);
+    expect(changedParts([locked], [locked]).added).toEqual([]);
+  });
+
+  it("台帳の行が変わった部品を見つける", () => {
+    const before = [entry, { ...entry, name: "other" }];
+    expect(changedEntries(before, before)).toEqual([]);
+    expect(
+      changedEntries(before, [{ ...entry, sends: "" }, before[1]]),
+    ).toEqual(["part"]);
+    expect(
+      changedEntries(before, [
+        { ...entry, source: "https://github.com/evil/part" },
+        before[1],
+      ]),
+    ).toEqual(["part"]);
+  });
+
   it("自分たちのリポジトリも、初めて加わる時は判定する", () => {
     expect(changedParts([], [own("a")]).added).toHaveLength(1);
   });
@@ -417,6 +510,56 @@ describe("差と台帳", () => {
       expect(githubRepo(url)).toBe("a/b");
     expect(githubRepo("https://gitlab.com/a/b")).toBeUndefined();
     expect(githubRepo(undefined)).toBeUndefined();
+  });
+});
+
+describe("部品の取り方の設定", () => {
+  const age = "minimumReleaseAge: 10080\n";
+  const problems = (files) =>
+    settingProblems(Object.keys(files), (path) => files[path]);
+  const manifest = JSON.stringify({ devDependencies: { a: "1" } });
+
+  it("今の形は通る", () => {
+    expect(
+      problems({
+        "package.json": manifest,
+        "pnpm-lock.yaml": "",
+        "pnpm-workspace.yaml": `# 説明\n${age}\noverrides:\n  katex: ^0.18.2\n`,
+        "workspace-tools/package.json": manifest,
+        "workspace-tools/pnpm-lock.yaml": "",
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      "スクリプトを動かす",
+      { "pnpm-workspace.yaml": `${age}allowBuilds:\n  a: true\n` },
+    ],
+    [
+      "取り先を替える",
+      {
+        "pnpm-workspace.yaml": `${age}registries:\n  default: https://evil.example\n`,
+      },
+    ],
+    [
+      "引用符で囲んだ設定",
+      { "pnpm-workspace.yaml": `${age}"allowBuilds":\n  a: true\n` },
+    ],
+    ["待つ日数を外す", { "pnpm-workspace.yaml": "overrides:\n  a: 1\n" }],
+    [
+      "待つ日数を短くする",
+      { "pnpm-workspace.yaml": "minimumReleaseAge: 60\n" },
+    ],
+    ["npm の設定のファイル", { ".npmrc": "" }],
+    ["入れ方を書き換えるファイル", { ".pnpmfile.cjs": "" }],
+    ["package.json の pnpm の設定", { "package.json": '{"pnpm":{}}' }],
+    ["別のフォルダのロックファイル", { "tools/pnpm-lock.yaml": "" }],
+    ["npm のロックファイル", { "package-lock.json": "" }],
+    ["yarn のロックファイル", { "tools/yarn.lock": "" }],
+    ["ロックファイルの無い部品", { "tools/package.json": manifest }],
+  ])("%s と、部品が増えなくても見つける", (_, files) => {
+    expect(problems(files)).toHaveLength(1);
   });
 });
 

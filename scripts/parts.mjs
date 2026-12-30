@@ -95,6 +95,17 @@ export function parseLockfile(text) {
   return { parts: [...parts.values()], direct };
 }
 
+/** 直に選んだのに、部品の一覧に同じ名前と版が無いもの。別名（npm:別の名前）や手元のフォルダは、判定する相手が分からないので使わない */
+export function unknownDirect({ parts, direct }) {
+  const ids = new Set(parts.map((p) => `${p.name}@${p.version}`));
+  return [...direct]
+    .filter(([name, { version }]) => !ids.has(`${name}@${version}`))
+    .map(
+      ([name, { version }]) =>
+        `${name} が、別名か手元のもの（${version}）です。元の名前で、npm の公式の置き場所から取ります`,
+    );
+}
+
 /** 公開する画面に入る部品の名前。dependencies と、その先の依存 */
 export function shippedNames(text) {
   const { direct } = parseLockfile(text);
@@ -107,7 +118,14 @@ export function shippedNames(text) {
     if (head) name = head[1];
     if (/^ {4}\S/.test(line))
       inDeps = /^ {4}(dependencies|optionalDependencies):/.test(line);
-    const dep = inDeps && /^ {6}'?([^':]+)'?: /.exec(line)?.[1];
+    // 別名で使う部品（a: b@1.0.0）は、元の名前（b）でたどる
+    const [, listedName, alias] =
+      (inDeps &&
+        /^ {6}'?([^':]+)'?: '?((?:@[^/']+\/)?[^@'()\s]+@(?=[^(]))?/.exec(
+          line,
+        )) ||
+      [];
+    const dep = alias?.slice(0, -1) ?? listedName;
     if (name && dep) deps.set(name, [...(deps.get(name) ?? []), dep]);
   }
   const found = new Set();
@@ -129,12 +147,14 @@ export function licenseAllowed(license, shipped) {
   const allowed = shipped
     ? openLicenses
     : [...openLicenses, ...devOnlyLicenses];
-  return text
-    .replaceAll(/[()]/g, "")
-    .split(/ OR /)
-    .some((choice) =>
-      choice.split(/ AND /).every((l) => allowed.includes(l.trim())),
-    );
+  // いちばん外のかっこだけを外す。OR と AND が混ざる形と、かっこの残る形は、読み違えないよう通さない
+  const plain = /^\([^()]*\)$/.test(text) ? text.slice(1, -1) : text;
+  if (/[()]/.test(plain) || (/ OR /.test(plain) && / AND /.test(plain)))
+    return false;
+  const usable = (l) => allowed.includes(l.trim());
+  return / OR /.test(plain)
+    ? plain.split(" OR ").some(usable)
+    : plain.split(" AND ").every(usable);
 }
 
 /** リポジトリの URL を「owner/name」（小文字）にそろえる。GitHub でなければ undefined */
@@ -160,9 +180,13 @@ export function judgeAny(part, info, { shipped, allowsScripts, now }) {
   const meta = info.versions?.[part.version];
   const judged = {
     配布元: part.tarball ? ng(`npm の外：${part.tarball}`) : ok("npm"),
-    固定: /^sha512-/.test(part.integrity ?? "")
-      ? ok()
-      : ng("改ざんを見つける値（sha512）が無い"),
+    固定: !/^sha512-/.test(part.integrity ?? "")
+      ? ng("改ざんを見つける値（sha512）が無い")
+      : !meta?.dist?.integrity
+        ? unknown("npm の記録の値を読めない")
+        : meta.dist.integrity === part.integrity
+          ? ok("npm の記録の値と同じ")
+          : ng("npm の記録の値と違う"),
     スクリプト: allowsScripts ? ng("動かす設定になっている") : ok(),
   };
   const advisories = info.advisories;
@@ -227,6 +251,8 @@ export function judgeDirect(part, info, entry, now) {
       info.builtFrom === source
         ? ok("公式のリポジトリで作られた証明がある")
         : ng(`証明のリポジトリ（${info.builtFrom}）が、台帳と違う`);
+  else if (info.builtFrom === null || meta.dist?.attestations)
+    judged.本物 = unknown("証明を読めない");
   else if (info.downloads === undefined)
     judged.本物 = unknown("証明が無く、ダウンロードの数を読めない");
   else
@@ -261,6 +287,18 @@ function maintenance({ deprecated, publishedAt }, repository, now) {
     : ng(`最後の動きが ${last.slice(0, 10)}`);
 }
 
+/** 台帳の sha256 が、GitHub がリリースのファイルに付けた値と同じか */
+function sameDigest({ url, sha256 }, release) {
+  if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) return ng("sha256 が無い");
+  const digest = release?.assets?.find(
+    (a) => a.browser_download_url === url,
+  )?.digest;
+  if (!digest) return unknown("公式のリリースの sha256 を読めない");
+  return digest === `sha256:${sha256}`
+    ? ok("公式のリリースの sha256 と同じ")
+    : ng("公式のリリースの sha256 と違う");
+}
+
 /** npm の外の道具（公式のリポジトリのリリースから取る、1つのファイル）。台帳の binaries に、版、URL、sha256 と一緒に書く */
 export function judgeBinary(entry, info, now) {
   const source = githubRepo(entry.source);
@@ -272,9 +310,7 @@ export function judgeBinary(entry, info, now) {
       source && entry.url?.toLowerCase().startsWith(official)
         ? ok("公式のリポジトリのリリース")
         : ng("公式のリポジトリのリリースではない"),
-    固定: /^[0-9a-f]{64}$/.test(entry.sha256 ?? "")
-      ? ok("sha256")
-      : ng("sha256 が無い"),
+    固定: sameDigest(entry, info.release),
     脆弱性: !info.advisories
       ? unknown("GitHub の脆弱性の一覧を読めない")
       : info.advisories.length > 0
@@ -383,16 +419,15 @@ export function shortReport(text, url) {
 
 /** 前と今の部品の差。added は判定するもの（新しく加わったものと、版の変わったもの）、fresh は新しく加わった名前 */
 export function changedParts(before, now) {
-  const ids = (parts) => new Set(parts.map((p) => `${p.name}@${p.version}`));
-  const old = ids(before);
+  // 同じ版のまま中身や取り先を差し替えたものも見つけるため、改ざんを見つける値と取り先も比べる
+  const id = (p) => [p.name, p.version, p.integrity, p.tarball].join(" ");
+  const old = new Set(before.map(id));
   const next = new Set(now.map((p) => p.name));
   const names = new Set(before.map((p) => p.name));
   // 自分たちのリポジトリの固定を替えただけの時は、増えた部品に数えない（替えるPRには、確かめを緩めていないかのレビューが要る）
   const repinned = (p) => ownTarball.test(p.tarball ?? "") && names.has(p.name);
   return {
-    added: now.filter(
-      (p) => !old.has(`${p.name}@${p.version}`) && !repinned(p),
-    ),
+    added: now.filter((p) => !old.has(id(p)) && !repinned(p)),
     fresh: [...next].filter((name) => !names.has(name)),
     removed: [...names].filter((name) => !next.has(name)),
   };
@@ -414,9 +449,72 @@ export function ledgerProblems(ledger, directNames) {
   ];
 }
 
+/** 台帳の行の変わった部品の名前 */
+export const changedEntries = (before, now) =>
+  now
+    .filter(
+      (entry) =>
+        !before.some((old) => JSON.stringify(old) === JSON.stringify(entry)),
+    )
+    .map((entry) => entry.name);
+
+/** pnpm の設定のうち、書いてよいもの。ここに無い設定は、取り先やスクリプトの動きを変えうるので、基準に照らして足すまで使わない */
+const knownSettings = ["minimumReleaseAge", "overrides"];
+
+/**
+ * 部品の取り方の設定の誤り。部品が増えない時も毎回見る
+ * files は git にあるファイルの名前、read は中身を読む関数
+ */
+export function settingProblems(files, read) {
+  const problems = [];
+  const name = (path) => path.split("/").at(-1);
+  for (const path of files) {
+    if (
+      /^(pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?|deno\.lock)$/.test(
+        name(path),
+      ) &&
+      !lockfiles.includes(path)
+    )
+      problems.push(
+        `${path} は、判定する一覧（scripts/parts.mjs）にありません`,
+      );
+    if (/^\.?(npmrc|yarnrc(\.yml)?|pnpmfile\.[cm]?js)$/.test(name(path)))
+      problems.push(`${path} は使いません。取り先や入れ方が変わるため`);
+    if (name(path) === "pnpm-workspace.yaml") {
+      const text = read(path);
+      for (const [, key] of text.matchAll(/^["']?([\w-]+)["']?\s*:/gm))
+        if (!knownSettings.includes(key))
+          problems.push(`${path} の ${key} は、使ってよい設定にありません`);
+      if (
+        Number(/^minimumReleaseAge: (\d+)$/m.exec(text)?.[1] ?? 0) <
+        minAgeDays * 24 * 60
+      )
+        problems.push(
+          `${path} の minimumReleaseAge が、${minAgeDays}日より短い`,
+        );
+    }
+    if (name(path) === "package.json") {
+      const manifest = JSON.parse(read(path));
+      if (manifest.pnpm)
+        problems.push(
+          `${path} の pnpm の設定は使いません。pnpm-workspace.yaml に書きます`,
+        );
+      const lock = path.replace(/package\.json$/, "pnpm-lock.yaml");
+      if (
+        ["dependencies", "devDependencies", "optionalDependencies"].some(
+          (k) => Object.keys(manifest[k] ?? {}).length > 0,
+        ) &&
+        !lockfiles.includes(lock)
+      )
+        problems.push(`${path} の部品に、判定するロックファイルがありません`);
+    }
+  }
+  return problems;
+}
+
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** 読めない時は間を空けて3回まで試し、だめなら undefined（確かめられない、になる） */
+/** 無ければ undefined。読めない時は、間を空けて3回まで試し、だめなら null（確かめられない、になる） */
 async function read(url, options) {
   for (let i = 0; i < 3; i += 1) {
     try {
@@ -428,7 +526,7 @@ async function read(url, options) {
     }
     if (i < 2) await pause(2000 * (i + 1));
   }
-  return undefined;
+  return null;
 }
 
 const registry = "https://registry.npmjs.org";
@@ -439,11 +537,12 @@ const github = (path) =>
       : {},
   });
 
-/** npm の証明（provenance）に書いてある、作られた元のリポジトリ。無ければ undefined */
+/** npm の証明（provenance）に書いてある、作られた元のリポジトリ。証明が無ければ undefined、読めなければ null */
 async function builtFrom(name, version) {
   const found = await read(
     `${registry}/-/npm/v1/attestations/${name.replace("/", "%2f")}@${version}`,
   );
+  if (found === null) return null;
   for (const { bundle } of found?.attestations ?? []) {
     const payload = JSON.parse(
       Buffer.from(bundle.dsseEnvelope.payload, "base64").toString(),
@@ -508,6 +607,7 @@ export function readParts(commit) {
   const all = new Map();
   const direct = new Map();
   const shipped = new Set();
+  const problems = [];
   for (const path of lockfiles) {
     const text = at(commit, path);
     if (!text) continue;
@@ -516,12 +616,14 @@ export function readParts(commit) {
     for (const [name, { version }] of lock.direct)
       direct.set(name, (direct.get(name) ?? new Set()).add(version));
     for (const name of shippedNames(text)) shipped.add(name);
+    problems.push(...unknownDirect(lock));
   }
   const ledger = JSON.parse(at(commit, ledgerPath) || '{"parts":[]}');
   return {
     parts: [...all.values()],
     direct,
     shipped,
+    problems,
     ledger: { binaries: [], ...ledger },
   };
 }
@@ -545,7 +647,7 @@ async function judge(now, targets, binaries) {
     (now.direct.get(p.name).has(p.version) || Boolean(p.tarball));
   const npm = targets.filter((p) => !p.tarball);
   const advisories = npm.length > 0 ? await advisoriesOf(npm) : () => [];
-  const at_ = Date.now();
+  const today = Date.now();
   const direct = [];
   const others = [];
   await eachOf(targets, async (part) => {
@@ -557,7 +659,7 @@ async function judge(now, targets, binaries) {
     const judged = judgeAny(part, info, {
       shipped: now.shipped.has(part.name),
       allowsScripts: scripts,
-      now: at_,
+      now: today,
     });
     if (!isDirect(part)) {
       others.push({ id, judged });
@@ -577,7 +679,7 @@ async function judge(now, targets, binaries) {
     }
     direct.push({
       id,
-      judged: { ...judged, ...judgeDirect(part, info, entry, at_) },
+      judged: { ...judged, ...judgeDirect(part, info, entry, today) },
     });
   });
   for (const entry of binaries) {
@@ -586,13 +688,17 @@ async function judge(now, targets, binaries) {
     const info = {
       repository: await github(`repos/${source}`),
       release: await github(`repos/${source}/releases/tags/${tag}`),
-      advisories: await github(
-        `advisories?affects=${encodeURIComponent(`github.com/${source}@${entry.version}`)}&severity=high`,
-      ),
     };
+    // GitHub の脆弱性の一覧を、リポジトリの名前で引けるのは Go の道具だけ。ほかは調べられないので「確かめられない」になる
+    if (info.repository?.language === "Go")
+      info.advisories = (
+        await github(
+          `advisories?ecosystem=go&affects=${encodeURIComponent(`github.com/${source}@${entry.version}`)}&per_page=100`,
+        )
+      )?.filter((a) => ["high", "critical"].includes(a.severity));
     direct.push({
       id: `${entry.name}@${entry.version}`,
-      judged: judgeBinary(entry, info, at_),
+      judged: judgeBinary(entry, info, today),
     });
   }
   const byId = (a, b) => a.id.localeCompare(b.id);
@@ -608,14 +714,33 @@ if (isMain(import.meta.url)) {
     process.exit(2);
   }
   const now = readParts();
-  const problems = ledgerProblems(now.ledger, [...now.direct.keys()]);
+  const problems = [
+    ...settingProblems(git("ls-files").split("\n").filter(Boolean), (path) =>
+      readFileSync(path, "utf8"),
+    ),
+    ...now.problems,
+    ...ledgerProblems(now.ledger, [...now.direct.keys()]),
+  ];
   const old = fromBase
     ? readParts(base)
     : { parts: [], ledger: { parts: [], binaries: [] } };
   const { added, fresh, removed } = changedParts(old.parts, now.parts);
-  const same = (a, b) => a.sha256 === b.sha256 && a.url === b.url;
-  const binaries = now.ledger.binaries.filter(
-    (b) => !old.ledger.binaries.some((o) => same(o, b)),
+  const changedBinaries = changedEntries(
+    old.ledger.binaries,
+    now.ledger.binaries,
+  );
+  const binaries = now.ledger.binaries.filter((b) =>
+    changedBinaries.includes(b.name),
+  );
+  // 台帳の行だけが変わった部品も、判定し直す
+  const rewritten = changedEntries(old.ledger.parts, now.ledger.parts);
+  added.push(
+    ...now.parts.filter(
+      (p) =>
+        rewritten.includes(p.name) &&
+        now.direct.get(p.name)?.has(p.version) &&
+        !added.includes(p),
+    ),
   );
   if (added.length + removed.length + binaries.length === 0) {
     if (command === "check") console.log("増えた部品はありません");
