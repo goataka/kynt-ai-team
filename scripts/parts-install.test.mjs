@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -7,6 +15,7 @@ import {
   installProblems,
   leftovers,
   oldPartsUsable,
+  stopNpxFetch,
 } from "./parts-install.mjs";
 
 const part = (name, version = "1.0.0", more = {}) => ({
@@ -154,5 +163,40 @@ describe("前の版の部品のまま、版を上げるPRを出してよいか",
       usable: true,
       gone: ["b"],
     });
+  });
+});
+
+describe("npx が、判定していない部品を取ってくるのを止める", () => {
+  it("作業場所の npm の設定を、取ってこない形に変え、前に取ってきた部品も消す。ほかの設定と、npm のほかの置き場は残す", () => {
+    const home = mkdtempSync(join(tmpdir(), "npx-"));
+    const env = {
+      PATH: process.env.PATH,
+      HOME: home,
+      npm_config_userconfig: join(home, ".npmrc"),
+      npm_config_cache: join(home, "cache"),
+    };
+    writeFileSync(join(home, ".npmrc"), "fund=false\n");
+    for (const name of ["_npx", "_cacache"])
+      mkdirSync(join(home, "cache", name, "a"), { recursive: true });
+    // npx は、この設定が false なら、足りない部品を取らずに「no YES option」で終わる（npm の libnpmexec）
+    const setting = () =>
+      execFileSync("npm", ["config", "get", "yes"], {
+        cwd: home,
+        env,
+        encoding: "utf8",
+      }).trim();
+    try {
+      expect(setting()).not.toBe("false");
+      stopNpxFetch(env);
+      stopNpxFetch(env);
+      expect(setting()).toBe("false");
+      expect(readFileSync(join(home, ".npmrc"), "utf8")).toContain(
+        "fund=false",
+      );
+      expect(existsSync(join(home, "cache", "_npx"))).toBe(false);
+      expect(existsSync(join(home, "cache", "_cacache", "a"))).toBe(true);
+    } finally {
+      rmSync(home, { recursive: true });
+    }
   });
 });
