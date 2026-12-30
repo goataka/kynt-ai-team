@@ -61,6 +61,45 @@ describe("PR の先頭の確かめの最新の実行", () => {
     ).toEqual([]);
   });
 
+  it("同じコミットの別の動きがまだ動いている時は、終わるまで待つよう知らせる", () => {
+    const at = (id, r) => ({ ...r, check_suite: { id } });
+    const head = [...passing, run("PRの記録", "success", "3")].map((r) =>
+      at(1, r),
+    );
+    expect(
+      failingChecks([...head, at(2, run("e2e", null, "4", "in_progress"))]),
+    ).toEqual(["e2e：まだ終わっていません（in_progress）"]);
+    expect(
+      failingChecks([
+        ...head,
+        at(1, run("e2e", "success", "5")),
+        at(2, run("e2e", null, "4", "in_progress")),
+      ]),
+    ).toEqual([
+      expect.stringMatching(/^e2e：同じコミットの別の動きが、まだ終わって/),
+    ]);
+  });
+
+  it.each(["startup_failure", "stale", "action_required"])(
+    "結果が %s の時も、通っていないとする。neutral は止めない",
+    (conclusion) => {
+      const record = run("PRの記録", "success", "1");
+      expect(
+        failingChecks([...passing, record, run("CodeQL", conclusion, "1")]),
+      ).toEqual([`CodeQL：最新の実行が ${conclusion} です`]);
+      expect(
+        failingChecks([...passing, record, run("CodeQL", "neutral", "1")]),
+      ).toEqual([]);
+      const at = (id, r) => ({ ...r, check_suite: { id } });
+      expect(
+        failingChecks([
+          ...[...passing, record].map((r) => at(1, r)),
+          at(2, run("check", conclusion, "0")),
+        ]),
+      ).toEqual([expect.stringContaining(`別の動きが ${conclusion} のまま`)]);
+    },
+  );
+
   it("必ず要る確かめが飛ばされただけなら、通っていないとする", () => {
     expect(
       failingChecks([...passing, run("PRの記録", "skipped", "1")]),

@@ -8,8 +8,14 @@ import { execMaxBuffer } from "./exec-buffer.mjs";
 import { currentRepo } from "./repo.mjs";
 import { isMain } from "./is-main.mjs";
 
-/** レビューの前に通っている必要がある確かめ。「PRの記録」は下書きの間は動かないので入れない */
-export const checksBeforeReview = ["check", "e2e", "gitleaks"];
+/**
+ * レビューの前に通っている必要がある確かめ。「PRの記録」は下書きの間は動かないので入れない
+ * e2e は、画面の無い kynt-ai-team の時だけ外す。ほかの名前や、名前が分からない時は求める
+ */
+export const checksBeforeReview = (repo) =>
+  repo?.endsWith("/kynt-ai-team")
+    ? ["check", "gitleaks"]
+    : ["check", "e2e", "gitleaks"];
 
 /** 差分（unified diff）の、足した行か消した行の中身 */
 export const linesOf = (patch, sign) =>
@@ -45,9 +51,9 @@ export const photoNotices = (annotations) =>
     .map(({ message }) => message.split("。")[0]);
 
 /** 頼む前に直すこと */
-export function readyProblems({ checkRuns, mergeable }) {
+export function readyProblems({ checkRuns, mergeable, repo }) {
   return [
-    ...failingChecks(checkRuns, checksBeforeReview),
+    ...failingChecks(checkRuns, checksBeforeReview(repo)),
     ...(mergeable === false
       ? ["main と重なっています。取り込んでから頼みます"]
       : []),
@@ -85,7 +91,11 @@ function main() {
   const checkRuns = gh(
     `repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`,
   ).check_runs;
-  const problems = readyProblems({ checkRuns, mergeable: pr.mergeable });
+  const problems = readyProblems({
+    checkRuns,
+    mergeable: pr.mergeable,
+    repo,
+  });
   const photos = photoNotices(
     checkRuns
       .filter((r) => r.name.startsWith("e2e-part"))
@@ -107,7 +117,7 @@ function main() {
     process.exit(1);
   }
   console.log(
-    `#${number}（${pr.head.sha.slice(0, 7)}）は、レビューを頼めます（check、e2e、gitleaks が通り、main との重なりも無い）`,
+    `#${number}（${pr.head.sha.slice(0, 7)}）は、レビューを頼めます（${checksBeforeReview(repo).join("、")} が通り、main との重なりも無い）`,
   );
 }
 
