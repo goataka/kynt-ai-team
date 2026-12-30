@@ -18,14 +18,14 @@ import {
 } from "./pr.mjs";
 
 describe("出す前に動かす試験", () => {
-  it("scripts か、使う道具の版を変えた時は、scripts の試験を全部動かす（RT-46）", () => {
+  it("文書だけの変更でない時は、scripts の試験を全部動かす（RT-46）", () => {
     expect(
       needsScriptTests(["docs/a.md", "scripts/release-criteria.mjs"]),
     ).toBe(true);
     expect(needsScriptTests(["package.json"])).toBe(true);
-    expect(needsScriptTests(["docs/scripts.md", "src/ui/App.tsx", ""])).toBe(
-      false,
-    );
+    // 画面のコードを見る試験もある（kynt-ai の #706）
+    expect(needsScriptTests(["docs/a.md", "src/ui/App.tsx"])).toBe(true);
+    expect(needsScriptTests(["docs/scripts.md", ""])).toBe(false);
   });
 });
 
