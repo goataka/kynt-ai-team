@@ -54,7 +54,8 @@ function fromPullRequest(number) {
 function fromFile(file, baseRef) {
   const prFiles = execFileSync(
     "git",
-    ["diff", "--name-only", `origin/${baseRef}...HEAD`],
+    // コミットする前にも確かめられるように、コミットしていない変更も数える
+    ["diff", "--name-only", "--merge-base", `origin/${baseRef}`],
     { encoding: "utf8", maxBuffer: execMaxBuffer },
   )
     .split("\n")

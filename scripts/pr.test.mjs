@@ -128,6 +128,49 @@ describe("記録の行を足す", () => {
     fields.set("S13", "2026-12-29 23:33 に Slack へ知らせた");
     expect(noteProblems(fields, page)).toEqual([]);
   });
+
+  it("S13 が書いてあっても、通らない中身なら、コミットの前に止める（kynt-ai の D-088）", () => {
+    const at = "2026-12-30T01:46:00Z";
+    const run = (sentAt) => ({
+      path: ".github/workflows/notice.yml",
+      event: "workflow_dispatch",
+      head_branch: "main",
+      conclusion: "success",
+      sentAt,
+    });
+    const runs = {
+      1: run("2026-12-30T01:40:00Z"),
+      2: run("2026-12-30T01:47:45Z"),
+    };
+    const problems = (s13) =>
+      noteProblems(
+        new Map([
+          ["題名", "a"],
+          ["種類", "不具合、設定"],
+          ["セッション", "s"],
+          ["記録", "b"],
+          ["作業", "c"],
+          ["回数", "5"],
+          ["開始", "10:40"],
+          ["S13", s13],
+        ]),
+        { files: [], firstCommitAt: at, startRunOf: (id) => runs[id] },
+      );
+    const url = (id) => `https://github.com/goataka/kynt-ai/actions/runs/${id}`;
+    expect(problems(url(1))).toEqual([]);
+    expect(problems("対象外（src/ を変えない）")[0]).toContain(
+      "対象外にできません",
+    );
+    expect(problems(url(2))[0]).toContain("より後です");
+    expect(problems(url(3))[0]).toContain("読めません");
+    // 漏れは、決まった形で書いてあれば出せる。通すかはレビューの役が見る
+    expect(problems("漏れ：忘れた")[0]).toContain("書いてありません");
+    expect(
+      problems(
+        "漏れ：理由は依頼の作業だから。10:46 に気づき、10:47 に知らせた。再発防止は機械の確かめ。例外とする",
+      ),
+    ).toEqual([]);
+  });
 });
 
 it("同じ文の記録があるかを見る。本文だけを直した時に、記録の行を足すかを決める", () => {

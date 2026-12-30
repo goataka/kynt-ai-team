@@ -234,6 +234,17 @@ export const sentAtOf = (jobs) =>
     .find((s) => s.name === sentStepName && s.conclusion === "success")
     ?.completed_at;
 
+/** 着手の知らせの実行に、Slack に届いた時刻を足す。読めなければ undefined。read は GitHub の API の JSON を返す */
+export function startRun(read, repo, id) {
+  try {
+    const run = read(`repos/${repo}/actions/runs/${id}`);
+    const { jobs } = read(`repos/${repo}/actions/runs/${id}/jobs`);
+    return { ...run, sentAt: sentAtOf(jobs) };
+  } catch {
+    return undefined;
+  }
+}
+
 /** S13 の根拠に書いた、着手の知らせの実行の番号 */
 export const startRunIds = (evidence) =>
   [...evidence.matchAll(/\/actions\/runs\/(\d+)/g)].map((m) => m[1]);
@@ -563,15 +574,10 @@ if (isMain(import.meta.url)) {
       { number: Number(number), baseRef: pr.base.ref },
     ),
     startRunOf: (id) => {
-      try {
-        const run = ghJson(`repos/${repo}/actions/runs/${id}`)[0];
-        const [{ jobs }] = ghJson(`repos/${repo}/actions/runs/${id}/jobs`);
-        // 別の作業の知らせを書いていないかを、レビューで見られるように題名を出す
-        console.log(`S13 の実行 ${id}：${run.display_title}`);
-        return { ...run, sentAt: sentAtOf(jobs) };
-      } catch {
-        return undefined;
-      }
+      const run = startRun((path) => ghJson(path)[0], repo, id);
+      // 別の作業の知らせを書いていないかを、レビューで見られるように題名を出す
+      if (run) console.log(`S13 の実行 ${id}：${run.display_title}`);
+      return run;
     },
   });
   if (found.length > 0) {
