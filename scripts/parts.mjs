@@ -459,7 +459,7 @@ export const changedEntries = (before, now) =>
     .map((entry) => entry.name);
 
 /** pnpm の設定のうち、書いてよいもの。ここに無い設定は、取り先やスクリプトの動きを変えうるので、基準に照らして足すまで使わない */
-const knownSettings = ["minimumReleaseAge", "overrides"];
+const knownSettings = ["minimumReleaseAge", "overrides", "verifyDepsBeforeRun"];
 
 /**
  * 部品の取り方の設定の誤り。部品が増えない時も毎回見る
@@ -491,6 +491,11 @@ export function settingProblems(files, read) {
       )
         problems.push(
           `${path} の minimumReleaseAge が、${minAgeDays}日より短い`,
+        );
+      // 書かないと、pnpm run と pnpm exec が、足りない部品を黙って入れる（kynt-ai の D-088）
+      if (!/^verifyDepsBeforeRun: error$/m.test(text))
+        problems.push(
+          `${path} に verifyDepsBeforeRun: error がありません。確かめを通さずに部品が入るため`,
         );
     }
     if (name(path) === "package.json") {

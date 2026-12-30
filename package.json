@@ -12,7 +12,7 @@
     "test": "vitest run",
     "lint": "pnpm run lint:format && pnpm run lint:markdown && pnpm run lint:secrets && pnpm run lint:personal-info && pnpm run lint:doc-links",
     "lint:format": "prettier --check .",
-    "lint:markdown": "markdownlint \"**/*.md\" --dot --ignore node_modules --ignore CLAUDE.md",
+    "lint:markdown": "markdownlint \"**/*.md\" --dot --ignore node_modules --ignore workspace-tools/node_modules --ignore CLAUDE.md",
     "lint:secrets": "secretlint \"**/*\"",
     "lint:personal-info": "node scripts/check-personal-info.mjs",
     "lint:doc-links": "node scripts/check-doc-links.mjs",

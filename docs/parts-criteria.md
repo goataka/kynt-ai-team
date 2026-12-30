@@ -44,10 +44,15 @@
 
 1. 台帳に、公式のリポジトリ、7、10、11 の根拠、判定した日を書く。kynt-ai で使うものは kynt-ai の `docs/parts/ledger.json`、このリポジトリで使うものは[ここの台帳](parts/ledger.json)
 2. ロックファイルだけを作る（`pnpm add --lockfile-only`）。まだ入れない
-3. PRを出し、自動の判定が「すべて満たす」になるのを待つ。なってから、作業場所に入れる（`pnpm install --frozen-lockfile`）
+3. PRを出し、自動の判定が「すべて満たす」になるのを待つ。なってから、「作業場所への入れ方」のとおりに入れる
 4. レビューの役が、台帳の根拠を確かめる。「問題なし」の後に main に入れる
 
-- **作業場所だけの部品**：[workspace-tools](../workspace-tools/package.json) に足し、同じ手順を通す。ここに無いものは、作業場所にも入れない。使う時は `pnpm --dir workspace-tools install --frozen-lockfile`
+- **作業場所への入れ方**：入れるリポジトリの中で、[parts-install.mjs](../scripts/parts-install.mjs) を `node /home/claude/kynt-ai-team/scripts/parts-install.mjs` で動かす。`pnpm install` を直に使わない（ロックファイルだけを直す `--lockfile-only` はよい）
+  - main で判定を済ませた部品だけの時か、増えた部品がそのコミットの CI の判定を通った時だけ入れる。台帳の無い古い版からは入れない
+  - 入れた後に、ロックファイルに無い部品が残っていれば、置き場所を作り直す。`pnpm run pr:open` も、残っていれば止まる
+  - pnpm は、部品が足りないと `pnpm run` や `pnpm exec` の前に自分で入れる。確かめを通さずに入るので、`pnpm-workspace.yaml` の `verifyDepsBeforeRun: error` で止める。書いていないと、CI の判定が落ちる
+  - 外すと決めた部品がまだ main にある間は、外すPRが入るまで、main から作ったブランチに入れない。これは機械では分からないので、開発の役が守る
+- **作業場所だけの部品**：[workspace-tools](../workspace-tools/package.json) に足し、同じ手順を通す。ここに無いものは、作業場所にも入れない。使う時は、「作業場所への入れ方」のコマンドの終わりに `workspace-tools` を付ける
 - **npm の外の道具**：台帳の `binaries` に、版、URL、sha256 と一緒に書く
 - **版の更新**：1から11を新しい版で判定し直す。台帳の根拠が変わる時は直す。Dependabot のPRも同じ
 - **基準を満たさない時**：使わない。別の部品に替えるか、自分で作る。基準を緩めて通さない
@@ -58,9 +63,9 @@
 
 | いつ | 何をするか |
 | --- | --- |
-| PRごと | CI の `check` が [parts.mjs](../scripts/parts.mjs) で、増えた部品、版か中身の値か取り先の変わった部品、台帳の行の変わった部品を判定する。設定、判定する一覧に無いロックファイル、台帳の過不足は、部品が変わらない時も毎回見る。満たさないか確かめられないものがあれば落ち、マージできない。基準か判定のスクリプトを変えたPRでは、すべての部品を判定し直す |
+| PRごと | CI の `check` が [parts.mjs](../scripts/parts.mjs) で、増えた部品、版か中身の値か取り先の変わった部品、台帳の行の変わった部品を判定する。設定、判定する一覧に無いロックファイル、台帳の過不足は、部品が変わらない時も毎回見る。満たさないか確かめられないものがあれば落ち、マージできない。kynt-ai の E2E も、部品を入れる前に同じ判定をする。基準か判定のスクリプトを変えたPRでは、すべての部品を判定し直す |
 | main に入った後 | kynt-ai の「部品の報告」が、両方のリポジトリで増えた部品を見つけ、判定の結果を reports ブランチに残し、Slack の #report に送る |
-| 毎月1日 | kynt-ai の[セキュリティの確認](https://github.com/goataka/kynt-ai/blob/main/.github/workflows/security-check.yml)が、使っているすべての部品を判定し直す（kynt-ai の側のPRで入れる） |
+| 毎月1日 | kynt-ai の[セキュリティの確認](https://github.com/goataka/kynt-ai/blob/main/.github/workflows/security-check.yml)が、使っているすべての部品を判定し直す |
 
 - **読めない時**：npm や GitHub を読めない時は「確かめられない」になり、通らない。黙って通さない
 

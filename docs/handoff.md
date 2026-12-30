@@ -4,7 +4,7 @@
 
 断りの無い `docs/`、`scripts/`、`#番号` は [kynt-ai](https://github.com/goataka/kynt-ai) のものです。
 
-- **書いた時**：2026-12-30 09:39（版 0.11.0 の公開と、公開の後の直しの後。次の版の用意はまだ）
+- **書いた時**：2026-12-30 10:30（使ってよい部品の判定と自動の報告を入れた後。次の版の用意はまだ）
 - **書いた役**：開発（作成）。レビューの役の分も、[レビューの役への引き継ぎ](#レビューの役への引き継ぎ)に書く
 
 ## 目次
@@ -22,7 +22,7 @@
 
 - **公開中**：実証版 第11版（0.11.0）。2026-12-29 23:23 に、オーナーの承認なしで、基準14項目と別の会話の判定だけで公開した初めての版（[判断書](https://github.com/goataka/kynt-ai/blob/main/docs/release-decision/0.11.0.md)、[実行の記録](https://github.com/goataka/kynt-ai/blob/main/docs/records/releases/0.11.0.md)）。[振り返り](https://github.com/goataka/kynt-ai/blob/main/docs/records/retrospectives/0.11.0.md)のタスクは、RT-36 が #658 のマージで済みになり、RT-32 だけが続く。戻す先は 0.10.0（`eb2dc80`）
 - **公開の判定の照らし合わせ**：マネージャーが確かめ、「合った」と判断書の6に書いた（2026-12-29 23:52、kynt-ai の #657）。次の版も、公開の翌日までに要る。無いと、その次の版の判定が落ちる
-- **次の版**：中身は `node scripts/changes.mjs list` で見られる。0.11.0 の後に main に入ったのは、試しのデータの直し（D-083、#650）と、公開の仕組みの直し（D-084 から D-086。どれも済み）
+- **次の版**：中身は `node scripts/changes.mjs list` で見られる。0.11.0 の後に main に入ったのは、試しのデータの直し（D-083、#650）と、公開の仕組みの直し（D-084 から D-086）、使ってよい部品の判定（#660）。くっついたボタンの直し（D-087、#661）とシフトの表の注意の折り返し（#662）は、この書を書いた時はレビュー待ち
 
 ## 開いているPR
 
@@ -33,18 +33,16 @@
 
 順番はマネージャーの依頼（2026-12-29 19:55）のとおり、機械化、統制の移動、使いやすさ。レビューや確かめを待つ間は、次を並べて進めてよい（オーナーの指示、2026-12-23 12:19）。
 
-1. **使ってよい部品の判断基準**：オーナーの指示（2026-12-30 09:30）。基準、判定、CI の確かめは kynt-ai-team の #18。その後、kynt-ai の側に、台帳、CI の確かめ、reports ブランチへの記録、Slack への報告を入れる。作業場所には、判定を満たした部品だけを入れる
+1. **使ってよい部品の判断基準**：オーナーの指示（2026-12-30 09:30）。基準と CI の判定は kynt-ai-team の #18、kynt-ai の側の台帳、CI と E2E の判定、reports ブランチの記録、Slack の報告は #660 で済み。初めの報告は 12/30 10:18 に #report へ届いた。部品を足す時と版を上げる時は、[判断基準](parts-criteria.md)の手順に沿う。残した気づきは[改善の一覧](sprint-board.md#小さな直しと改善)にある
 2. **確認用の場所の更新を飛ばす動きを見る**：#656 の直し。main に続けて2つマージした時、前のコミットの CI の `request-preview` が「main が進んでいるため」と出して終わるのを見て、作業記録に書く
-3. **統制の移動**：[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md#順番)の5と6は、[統制の決まり](governance.md)と[スプリントの板](sprint-board.md)で済み。残りは次の2つ
-   - kynt-ai の側：Agent.md の統制の部分を案内に替え、`package.json` の固定を、このPRが入ったコミットに替える。kynt-ai-team を変えただけでは、kynt-ai の確かめは変わらない。リリース候補を作ってから公開するまでは替えない
-   - kynt-ai-team の CODEOWNERS の説明の文が「今は記録を置いていない」のまま古い。直すにはオーナーの承認が要るので、次に CODEOWNERS を変える時に一緒に直す
+3. **統制の移動**：[分ける案](https://github.com/goataka/kynt-ai/blob/main/docs/references/team-repo-split.md#順番)は、kynt-ai の側（#659）まで済み。残りは kynt-ai-team の CODEOWNERS の説明の文だけ。「今は記録を置いていない」のまま古い。直すにはオーナーの承認が要るので、次に CODEOWNERS を変える時に一緒に直す
 4. **スクラム**：区切り（22時、7時、12時、18時が目安）ごとに、振り返りと次の目標を kynt-ai の作業記録に書く
-5. **使いやすさ**：[機能の優先順位](https://github.com/goataka/kynt-ai/blob/main/docs/requirements/feature-priority.md)の点の高い順。次は、差し戻すボタンのずれ（新-84、17点）と、シフトの表の説明のはみ出し（新-83、14点）。この2つの点は、統制の移動の kynt-ai の側のPRで表に入れる。検証の役の SEQ が低かった操作（従業員の登録、シフトの割り当て、月の締め）は、答えが 0.8.0 のもので、挙がった理由の多くは 0.9.0 と 0.10.0 で直したため、今の版で量るまで点を付けない。その後は、1画面の列、ボタン、入力欄の数を測る洗い出し
+5. **使いやすさ**：[機能の優先順位](https://github.com/goataka/kynt-ai/blob/main/docs/requirements/feature-priority.md)の点の高い順。差し戻すボタンのずれ（新-84、#661）と、シフトの表の説明のはみ出し（新-83、#662）はレビューまで進んだ。「月の確定を差し戻す」が確かめ無しに通ることは、#661 のレビューで挙がった候補で、まだ点が無い。検証の役の SEQ が低かった操作（従業員の登録、シフトの割り当て、月の締め）は、答えが 0.8.0 のもので、挙がった理由の多くは 0.9.0 と 0.10.0 で直したため、今の版で量るまで点を付けない。その後は、1画面の列、ボタン、入力欄の数を測る洗い出し
 6. **小さな直し**：[スプリントの板](sprint-board.md#小さな直しと改善)にある。関わる所を次に触る時に、まとめて直す
 
 ## オーナーの返事待ち
 
-- 無い。作業場所に部品を入れてよいかの質問（2026-12-30 0:18）は、9:30 に答えが来て、上の0の指示になった
+- 無い。作業場所に部品を入れてよいかの質問（2026-12-30 0:18）は、9:30 に答えが来て、上の1の指示になった
 
 ## レビューの役への引き継ぎ
 
@@ -76,8 +74,9 @@
 ## 作業環境の準備
 
 - **作業の場所**：`/home/claude/kynt-ai` に goataka/kynt-ai を置く。コマンドの前に `cd /home/claude/kynt-ai && export PATH=~/bin:$PATH` を付ける（`~/bin` に corepack の pnpm がある）
-- **確かめ**：`pnpm -s typecheck`、`pnpm -s lint`（出力はファイルに出して終了コードを見る）、`npx vitest run src/ui`（約2分）、scripts を変えた時は `npx vitest run scripts`。レビューを頼む前に手元で通すものは[手順書](process.md#実行の記録と機械の確かめ)の「レビューを頼む前の確かめ」。E2E の合否は CI で決める
-- **手元のブラウザー**：この環境に Chrome は無いが、作業の場所の外で `npm i @sparticuz/chromium` を入れると、展開した Chromium（`/tmp/chromium`）で画面を動かせ、E2E も手元で先に試せる。`playwright.config.ts` を読み込んで `launchOptions.executablePath` だけを足した設定を、作業の場所の外に置いて使う。日本語の字形は apt の `fonts-noto-cjk`。CSV の書き出しの2件（smoke、leave-overtime-closing）は、ダウンロードの名前が「download」になり手元では落ちる
+- **部品を入れる**：入れるリポジトリの中で `node /home/claude/kynt-ai-team/scripts/parts-install.mjs`。`pnpm install` を直に使わない（[わけ](parts-criteria.md#部品を足す手順)）
+- **確かめ**：`pnpm -s typecheck`、`pnpm -s lint`（出力はファイルに出して終了コードを見る）、`npx vitest run src/ui`（App.test.tsx だけで約3分。ほかと並べて動かす）、scripts を変えた時は `npx vitest run scripts`。レビューを頼む前に手元で通すものは[手順書](process.md#実行の記録と機械の確かめ)の「レビューを頼む前の確かめ」。E2E の合否は CI で決める
+- **手元のブラウザー**：この環境に Chrome は無いが、kynt-ai-team で `node scripts/parts-install.mjs workspace-tools` をすると、判定済みの @sparticuz/chromium が入り、`executablePath()` が展開した Chromium（`/tmp/chromium`）で画面を動かせ、E2E も手元で先に試せる。文字の幅は CI より狭く、折り返しの具合が違うことがある。`playwright.config.ts` を読み込んで `launchOptions.executablePath` だけを足した設定を、作業の場所の外に置いて使う。日本語の字形は apt の `fonts-noto-cjk`。CSV の書き出しのある試験（smoke、leave-overtime-closing、monthly-operation）は、ダウンロードの名前が「download」になり手元では落ちる
 - **PRの本文**：短いメモを書いて `pnpm run pr:open メモ` で出し、レビューが「問題なし」になったら `pnpm run pr:land 番号` で入れる（[進め方](process.md)）。作ったセッションの行は自分で書き直す
 - **レビュー**：レビューの役（別のセッション）に、PRの番号と、何を直したかを送る
 - **マージ**：`pnpm run pr:land 番号`。レビューの記録の「問題なし」が今の head にあり、止めるレビューが無く、「PRの記録」の最新の実行と必須の確かめが通った時だけ、squash でマージする
@@ -91,5 +90,5 @@
 - **リリースの前の Security check**：候補のコミットで動かす（[手順](https://github.com/goataka/kynt-ai/blob/main/docs/pre-release.md)）。仕事の名前が必須の確かめと重なると、公開の基準が取り違える（[D-084](https://github.com/goataka/kynt-ai/blob/main/docs/records/defects/D-084.md)）
 - **判定が済んだのにマージされない時**：同じコミットの別の動き（main への push の CI など）に、取り消しか失敗が残っていないかを見る。残っていれば、その実行を動かし直す（#656）
 - **CIの成果物**：e2e の成果物（写真の zip）は、この環境から落とせない。写真は visual-screenshots のログから `node scripts/extract-visual-images.mjs` で取り出す
-- **道具は kynt-ai-team の版で動く**：`pnpm install` をしていない場所では `pnpm run pr:open` などが動かない。手元の Node が 26 より古いという知らせが出ても、動く
+- **道具は kynt-ai-team の版で動く**：部品を入れていない場所と、ロックファイルと違う場所では、`pnpm run pr:open` などが「Cannot check whether dependencies are outdated」と出て止まる。上の「部品を入れる」のとおりに入れる。手元の Node が 26 より古いという知らせが出ても、動く
 - **main が先に進んでいる時**：`pr:open` の前に、作業の場所の `git fetch` をする。ブランチは main から作り、前のPRの上に積まない

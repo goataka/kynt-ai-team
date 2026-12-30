@@ -1,0 +1,90 @@
+import { installProblems, leftovers } from "./parts-install.mjs";
+
+const part = (name, version = "1.0.0", more = {}) => ({
+  name,
+  version,
+  integrity: `sha512-${name}${version}`,
+  ...more,
+});
+const lock = (...parts) => ({
+  parts,
+  direct: new Map(parts.map((p) => [p.name, new Set([p.version])])),
+  problems: [],
+  ledger: { parts: parts.map(({ name }) => ({ name })), binaries: [] },
+});
+const problems = (more) =>
+  installProblems({
+    now: lock(part("a")),
+    judged: lock(part("a")),
+    hasLedger: true,
+    settings: [],
+    changed: [],
+    checked: false,
+    ...more,
+  });
+
+describe("作業場所に入れる前の確かめ", () => {
+  it("main で判定を済ませた部品だけなら、CI を待たずに入れてよい", () => {
+    expect(problems({})).toEqual([]);
+    expect(problems({ judged: lock(part("a"), part("b")) })).toEqual([]);
+  });
+
+  it("台帳の無い、判定の前の版からは入れない（kynt-ai の D-088）", () => {
+    const now = lock(part("a"), part("@tktco/node-actionlint"));
+    expect(
+      problems({ now, judged: now, hasLedger: false, checked: true })[0],
+    ).toContain("台帳");
+  });
+
+  it("まだ判定の無い部品は、そのコミットの CI が通ってから入れる", () => {
+    const now = lock(part("a"), part("b"));
+    expect(problems({ now })[0]).toContain("b@1.0.0");
+    expect(problems({ now, checked: true })).toEqual([]);
+    // 版は同じまま、中身を差し替えたもの
+    const swapped = lock(part("a", "1.0.0", { integrity: "sha512-x" }));
+    expect(problems({ now: swapped })[0]).toContain("a@1.0.0");
+  });
+
+  it("CI が見たものと手元が違う時は、CI が通っていても入れない", () => {
+    expect(
+      problems({
+        now: lock(part("a"), part("b")),
+        checked: true,
+        changed: ["pnpm-lock.yaml"],
+      })[0],
+    ).toContain("コミットと違います");
+  });
+
+  it("台帳に無い部品と、認めていない設定があれば入れない", () => {
+    const now = lock(part("a"), part("b"));
+    now.ledger.parts.pop();
+    expect(problems({ now, checked: true })).toEqual([
+      expect.stringContaining("b が台帳"),
+    ]);
+    expect(problems({ settings: ["設定の誤り"] })).toEqual(["設定の誤り"]);
+  });
+});
+
+it("ロックファイルに無い部品が、部品の置き場所に残っているのを見つける", () => {
+  const parts = [
+    part("@types/node", "26.6.12"),
+    part("vite", "8.4.5"),
+    part("kynt-ai-team", "https://codeload.github.com/x", {
+      tarball: "https://codeload.github.com/x",
+    }),
+  ];
+  expect(
+    leftovers(
+      [
+        "@types+node@26.6.12",
+        "vite@8.4.5_@types+node@26.6.12_yaml@2.9.1_",
+        "kynt-ai-team@https+++codeload.github.com+goataka+x",
+        "node_modules",
+        "lock.yaml",
+        "@tktco+node-actionlint@1.6.0",
+        "vite@8.4.4",
+      ],
+      parts,
+    ),
+  ).toEqual(["@tktco/node-actionlint@1.6.0", "vite@8.4.4"]);
+});
