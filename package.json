@@ -16,6 +16,7 @@
     "lint:secrets": "secretlint \"**/*\"",
     "lint:personal-info": "node scripts/check-personal-info.mjs",
     "lint:doc-links": "node scripts/check-doc-links.mjs",
+    "parts:check": "node scripts/parts.mjs check --base origin/main",
     "pr:open": "node scripts/pr.mjs open",
     "pr:land": "node scripts/pr.mjs land",
     "pr:ready": "node scripts/check-review-ready.mjs"

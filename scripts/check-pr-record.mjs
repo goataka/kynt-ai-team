@@ -98,6 +98,9 @@ export const teamSetupFiles = [
   /^\.github\/CODEOWNERS$/,
   /^scripts\/(?!.*\.test\.mjs$)/,
   /^docs\/records\/decisions-origin\.sha256$/,
+  // 部品の判断基準と、作業場所だけの部品
+  /^docs\/parts-criteria\.md$/,
+  /^workspace-tools\//,
   // 確かめの中身を決める設定。kynt-ai の設定を使っていた時は、このリポジトリのPRの中では変えられなかった
   /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|\.npmrc)$/,
   /^\.(secretlint|markdownlint|prettier)[^/]*$/,
