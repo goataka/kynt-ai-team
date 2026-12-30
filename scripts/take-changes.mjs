@@ -26,7 +26,7 @@ export function whyNotTake(git) {
   if (git("log", "--format=%h", "origin/main..HEAD") !== "")
     return "もうコミットがあるので";
   if (git("status", "--porcelain") !== "")
-    return "コミットしていない変更があるので（前に当てたものなら、このまま進める）";
+    return "コミットしていない変更があるので";
   // 枝を作った後に main が進んでいると、古い先頭に当てることになる
   git("merge", "-q", "--ff-only", "origin/main");
   return undefined;

@@ -7,6 +7,7 @@ import {
   japanNow,
   landProblems,
   lastRecordRun,
+  needsScriptTests,
   noteProblems,
   open,
   pullsToTake,
@@ -15,6 +16,18 @@ import {
   withReviewStep,
   startInputs,
 } from "./pr.mjs";
+
+describe("出す前に動かす試験", () => {
+  it("scripts か、使う道具の版を変えた時は、scripts の試験を全部動かす（RT-46）", () => {
+    expect(
+      needsScriptTests(["docs/a.md", "scripts/release-criteria.mjs"]),
+    ).toBe(true);
+    expect(needsScriptTests(["package.json"])).toBe(true);
+    expect(needsScriptTests(["docs/scripts.md", "src/ui/App.tsx", ""])).toBe(
+      false,
+    );
+  });
+});
 
 const base = { branch: "chore/x", date: "2026-12-29", time: "20:10" };
 const work = { ...base, role: "開発", record: "道具を作った" };
