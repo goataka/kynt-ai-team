@@ -25,6 +25,15 @@ describe("レビューを頼める状態か", () => {
     ).toEqual([]);
   });
 
+  it("画面の無い kynt-ai-team では e2e を求めない。ほかでは、無いと止める", () => {
+    const checkRuns = passing.filter(({ name }) => name !== "e2e");
+    const problems = (repo) =>
+      readyProblems({ checkRuns, mergeable: true, repo });
+    expect(problems("goataka/kynt-ai-team")).toEqual([]);
+    for (const repo of ["goataka/kynt-ai", undefined])
+      expect(problems(repo)).toEqual(["e2e：実行がありません"]);
+  });
+
   it("確かめが落ちた時、まだ終わっていない時、main と重なっている時は、頼む前に止める", () => {
     expect(
       readyProblems({
