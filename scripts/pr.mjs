@@ -669,16 +669,35 @@ function land(number) {
   ]);
 }
 
+/**
+ * 着手の知らせの引数。番号だけか、何を直すか、だれの困りごとか、理由の3つ。数が合わない時は、知らせを送る前に止める
+ * 根拠：試すつもりで --help を付けたら、書きかけの文のまま Slack へ送った（2026-12-30、kynt-ai の #692）
+ */
+export function startInputs(args) {
+  const [first, who, reason] = args;
+  const isNumber = /^\S+-\d+$/.test(first ?? "");
+  const isOption = args.some((arg) => arg.startsWith("-"));
+  if (
+    isOption ||
+    args.some((arg) => !arg) ||
+    args.length !== (isNumber ? 1 : 3)
+  )
+    return {
+      problems: [
+        "着手の知らせは、送っていません。候補の番号だけを書くか、何を直すか、だれの困りごとか、理由の3つを書きます。試すための形は無く、書いたとおりに Slack へ送ります",
+      ],
+    };
+  return {
+    problems: [],
+    inputs: isNumber ? { number: first } : { title: first, who, reason },
+  };
+}
+
 /** 着手を知らせる。Slack への知らせのワークフローを動かし、S13 に書く実行の番号を出す。最初のコミットの前に使う */
 function start(args) {
-  const [first, who, reason] = args;
-  const inputs = /^\S+-\d+$/.test(first)
-    ? { number: first }
-    : { title: first, who, reason };
-  if (!inputs.number && !(who && reason))
-    fail([
-      "候補の番号が無い時は、何を直すか、だれの困りごとか、理由の3つを書きます",
-    ]);
+  const { problems, inputs } = startInputs(args);
+  fail(problems);
+  const [first] = args;
   const since = Date.now() - 5000;
   run("gh", [
     "api",
