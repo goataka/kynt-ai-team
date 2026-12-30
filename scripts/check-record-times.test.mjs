@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  aheadTextLines,
   blameTimes,
   futureUsageLogLines,
   futureWorkLogLines,
   jstToEpoch,
   missingHeadingLines,
+  timesAheadInText,
 } from "./check-record-times.mjs";
 
 const now = jstToEpoch("2026-12-16", "12:44");
@@ -92,5 +94,39 @@ describe("D-012 記録の時刻が書いた時より先になっていないか"
     const committed = jstToEpoch("2026-12-17", "05:01");
     const after = `${work}- 23:50 AI、開発：前の夜の行\n\n## 2026-12-17\n\n- 05:00 AI、開発：次の日の朝の行\n`;
     expect(missingHeadingLines(work, after, committed)).toEqual([]);
+  });
+});
+
+describe("文の中の時刻が、その行の時刻より先になっていないか（kynt-ai の #687）", () => {
+  it.each([
+    ["19:02 の push で、試験が落ちていた", "18:56", ["19:02"]],
+    ["守り（#28）は 19:09 にマージした", "19:00", ["19:09"]],
+    // 同じ時刻、前の時刻、時計の小さな差
+    [
+      "18:56 の push（58a99e6）で落ちた。10:55 にも同じことがあった",
+      "18:56",
+      [],
+    ],
+    ["18:58 にマージした", "18:56", []],
+    // ほかの日の時刻。日付の後に続く時刻も同じ日とみる
+    ["12/29 23:36 の知らせと、12-23 23:29 の指示", "07:12", []],
+    ["2026-12-15 15:09、15:19、23:27 の実行を読んだ", "09:00", []],
+    ["12月29日 15:01 に再開した", "13:59", []],
+    // 日付は、文が変わると続かない
+    ["12/29 の分を見た。19:09 に直した", "19:00", ["19:09"]],
+    // これからのこと、時間の長さ、訂正
+    ["次の区切りは 22:00 の予定", "19:00", []],
+    ["実労働 166:30 と 24:00 を足した", "09:00", []],
+    ["AI、開発：訂正。前の 13:25 の行は誤り", "12:54", []],
+  ])("%s（%s の行）", (text, time, expected) => {
+    expect(timesAheadInText(text, time)).toEqual(expected);
+  });
+
+  it("足した行だけを見て、行の番号と時刻を返す", () => {
+    const old = "- 12:10 AI、開発：13:00 に直した（前からある行）\n";
+    const after = `${work}${old}- 12:20 AI、開発：12:40 に入れた\n`;
+    expect(aheadTextLines(`${work}${old}`, after)).toEqual([
+      expect.objectContaining({ line: 7, times: ["12:40"] }),
+    ]);
   });
 });

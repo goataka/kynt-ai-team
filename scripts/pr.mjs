@@ -20,6 +20,11 @@ import {
   startReportProblem,
   startRun,
 } from "./check-pr-record.mjs";
+import {
+  allowanceMinutes,
+  minutesOf,
+  timesAheadInText,
+} from "./check-record-times.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import {
   installedLeftovers,
@@ -62,11 +67,12 @@ export const hasRecord = (workLog, record) => workLog.includes(`：${record}\n`)
 
 /**
  * メモに足りない欄。logs は、記録の行を足す前の { work, usage } の中身
+ * time は、今の日本の時刻（HH:MM）。見積もりで書いた、先の時刻を止める
  * firstCommitAt は、このブランチの最初のコミットの時刻（まだ無ければ、これからコミットする今）。startRunOf は、知らせの実行を読む関数
  */
 export function noteProblems(
   fields,
-  { work, usage, files = [], firstCommitAt, startRunOf } = {},
+  { work, usage, files = [], firstCommitAt, startRunOf, time } = {},
 ) {
   const found = ["題名", "種類", "セッション", "記録", "作業", "回数"]
     .filter((name) => !fields.get(name))
@@ -81,6 +87,22 @@ export function noteProblems(
     found.push("メモに「着手：」か「開始：」がありません");
   if (fields.get("記録") && hasRecord(work ?? "", fields.get("記録")))
     found.push("メモの「記録：」が前と同じです。今回したことに書き換えます");
+  if (time) {
+    const ahead = timesAheadInText(fields.get("記録") ?? "", time);
+    if (ahead.length > 0)
+      found.push(
+        `メモの「記録：」に、今（${time}）より先の時刻があります（${ahead.join("、")}）。コミットや GitHub の記録から取り直します。ほかの日の時刻なら、前に日付を付けます。これからのことなら「予定」と書きます`,
+      );
+    for (const name of ["開始", "着手"]) {
+      const start = /^\d{1,2}:\d{2}/.exec(fields.get(name) ?? "")?.[0];
+      // 日をまたいだ作業（23:50 に始めて 0:10 に出す）は、半日より先になる
+      const lead = start ? minutesOf(start) - minutesOf(time) : 0;
+      if (lead > allowanceMinutes && lead < 12 * 60)
+        found.push(
+          `メモの「${name}：${start}」が、今（${time}）より先です。始めた時刻を確かめて書きます`,
+        );
+    }
+  }
   // 本文の確かめはコミットの後なので、忘れに気づいた時には、知らせが最初のコミットより遅れている（kynt-ai の #657）
   const kinds = (fields.get("種類") ?? "").split(/[、,]\s*/);
   if (needsStartReport(kinds, files)) {
@@ -464,6 +486,7 @@ export function open(noteFile) {
             .split("\n")
             .find(Boolean) ?? new Date().toISOString(),
         startRunOf: (id) => startRun(gh, repo, id),
+        time,
       }),
     );
     // 一度 push したものは取り消せない。新しいファイルは、自分で git add したものだけを入れる
