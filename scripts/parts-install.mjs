@@ -124,7 +124,8 @@ function problemsHere() {
     judged: readParts(commit),
     hasLedger: existsSync(ledgerPath),
     settings: settingProblems(
-      git("ls-files").split("\n").filter(Boolean),
+      // 追跡していない .npmrc なども効くので、git に入れていないものも見る
+      git("ls-files", "-co", "--exclude-standard").split("\n").filter(Boolean),
       (path) => readFileSync(path, "utf8"),
     ),
     changed: git("diff", "--name-only", "HEAD", "--", ...files)

@@ -1,2 +1,5 @@
 # 公開から7日経過したバージョンだけを使う。単位は分（リポジトリの直下と同じ）
 minimumReleaseAge: 10080
+
+# 部品が足りない時、pnpm run と pnpm exec が黙って入れず、止まるようにする。入れる時は scripts/parts-install.mjs を使う
+verifyDepsBeforeRun: error

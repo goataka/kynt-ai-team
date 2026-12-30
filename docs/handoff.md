@@ -42,7 +42,7 @@
 
 ## オーナーの返事待ち
 
-- 無い。作業場所に部品を入れてよいかの質問（2026-12-30 0:18）は、9:30 に答えが来て、上の0の指示になった
+- 無い。作業場所に部品を入れてよいかの質問（2026-12-30 0:18）は、9:30 に答えが来て、上の1の指示になった
 
 ## レビューの役への引き継ぎ
 
@@ -90,5 +90,5 @@
 - **リリースの前の Security check**：候補のコミットで動かす（[手順](https://github.com/goataka/kynt-ai/blob/main/docs/pre-release.md)）。仕事の名前が必須の確かめと重なると、公開の基準が取り違える（[D-084](https://github.com/goataka/kynt-ai/blob/main/docs/records/defects/D-084.md)）
 - **判定が済んだのにマージされない時**：同じコミットの別の動き（main への push の CI など）に、取り消しか失敗が残っていないかを見る。残っていれば、その実行を動かし直す（#656）
 - **CIの成果物**：e2e の成果物（写真の zip）は、この環境から落とせない。写真は visual-screenshots のログから `node scripts/extract-visual-images.mjs` で取り出す
-- **道具は kynt-ai-team の版で動く**：`pnpm install` をしていない場所では `pnpm run pr:open` などが動かない。手元の Node が 26 より古いという知らせが出ても、動く
+- **道具は kynt-ai-team の版で動く**：部品を入れていない場所と、ロックファイルと違う場所では、`pnpm run pr:open` などが「Cannot check whether dependencies are outdated」と出て止まる。上の「部品を入れる」のとおりに入れる。手元の Node が 26 より古いという知らせが出ても、動く
 - **main が先に進んでいる時**：`pr:open` の前に、作業の場所の `git fetch` をする。ブランチは main から作り、前のPRの上に積まない

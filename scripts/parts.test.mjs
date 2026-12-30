@@ -514,7 +514,7 @@ describe("差と台帳", () => {
 });
 
 describe("部品の取り方の設定", () => {
-  const age = "minimumReleaseAge: 10080\n";
+  const age = "minimumReleaseAge: 10080\nverifyDepsBeforeRun: error\n";
   const problems = (files) =>
     settingProblems(Object.keys(files), (path) => files[path]);
   const manifest = JSON.stringify({ devDependencies: { a: "1" } });
@@ -546,10 +546,30 @@ describe("部品の取り方の設定", () => {
       "引用符で囲んだ設定",
       { "pnpm-workspace.yaml": `${age}"allowBuilds":\n  a: true\n` },
     ],
-    ["待つ日数を外す", { "pnpm-workspace.yaml": "overrides:\n  a: 1\n" }],
+    [
+      "待つ日数を外す",
+      {
+        "pnpm-workspace.yaml":
+          "verifyDepsBeforeRun: error\noverrides:\n  a: 1\n",
+      },
+    ],
     [
       "待つ日数を短くする",
-      { "pnpm-workspace.yaml": "minimumReleaseAge: 60\n" },
+      {
+        "pnpm-workspace.yaml":
+          "minimumReleaseAge: 60\nverifyDepsBeforeRun: error\n",
+      },
+    ],
+    [
+      "足りない部品を、動かす時に黙って入れる",
+      { "pnpm-workspace.yaml": "minimumReleaseAge: 10080\n" },
+    ],
+    [
+      "足りない部品を、動かす時に入れる設定",
+      {
+        "pnpm-workspace.yaml":
+          "minimumReleaseAge: 10080\nverifyDepsBeforeRun: install\n",
+      },
     ],
     ["npm の設定のファイル", { ".npmrc": "" }],
     ["入れ方を書き換えるファイル", { ".pnpmfile.cjs": "" }],
