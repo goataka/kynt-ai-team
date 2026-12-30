@@ -380,11 +380,12 @@ function takeRoutine(task) {
 }
 
 /**
- * 出す前に scripts の試験を全部動かすか。scripts を変えた時と、使う道具の版（package.json）を変えた時
+ * 出す前に scripts の試験を全部動かすか。文書だけの変更の時のほかは動かす
  * 関わる試験だけを動かして出し、ほかの試験が CI で落ちて、公開の直しが約20分延びた（kynt-ai の #700。版 0.13.0 の振り返りの RT-46）
+ * scripts の試験には、画面のコードを見るもの（続けて置いたボタン、AC-K98）もある。画面だけを変えたPRで CI まで気づけなかった（kynt-ai の #706）
  */
 export const needsScriptTests = (files) =>
-  files.some((file) => file.startsWith("scripts/") || file === "package.json");
+  files.some((file) => file !== "" && !file.startsWith("docs/"));
 
 /**
  * 作業場所の部品がロックファイルと違う時に pnpm が止まる守りを外す設定を、環境から消す
