@@ -74,9 +74,9 @@
 ## 作業環境の準備
 
 - **作業の場所**：`/home/claude/kynt-ai` に goataka/kynt-ai を置く。コマンドの前に `cd /home/claude/kynt-ai && export PATH=~/bin:$PATH` を付ける（`~/bin` に corepack の pnpm がある）
-- **部品を入れる**：`pnpm install --frozen-lockfile --ignore-scripts`。先に、そのブランチのロックファイルが main と同じか、違うなら CI の判定が通ったかを見る。判定で外すと決めた部品が、外すPRの入る前の main から入り、手元の lint で動いたことがある（2026-12-30）
+- **部品を入れる**：入れるリポジトリの中で `node /home/claude/kynt-ai-team/scripts/parts-install.mjs`。`pnpm install` を直に使わない（[わけ](parts-criteria.md#部品を足す手順)）
 - **確かめ**：`pnpm -s typecheck`、`pnpm -s lint`（出力はファイルに出して終了コードを見る）、`npx vitest run src/ui`（App.test.tsx だけで約3分。ほかと並べて動かす）、scripts を変えた時は `npx vitest run scripts`。レビューを頼む前に手元で通すものは[手順書](process.md#実行の記録と機械の確かめ)の「レビューを頼む前の確かめ」。E2E の合否は CI で決める
-- **手元のブラウザー**：この環境に Chrome は無いが、kynt-ai-team の `workspace-tools/` で `pnpm install --frozen-lockfile --ignore-scripts` をすると、判定済みの @sparticuz/chromium が入り、`executablePath()` が展開した Chromium（`/tmp/chromium`）で画面を動かせ、E2E も手元で先に試せる。文字の幅は CI より狭く、折り返しの具合が違うことがある。`playwright.config.ts` を読み込んで `launchOptions.executablePath` だけを足した設定を、作業の場所の外に置いて使う。日本語の字形は apt の `fonts-noto-cjk`。CSV の書き出しのある試験（smoke、leave-overtime-closing、monthly-operation）は、ダウンロードの名前が「download」になり手元では落ちる
+- **手元のブラウザー**：この環境に Chrome は無いが、kynt-ai-team で `node scripts/parts-install.mjs workspace-tools` をすると、判定済みの @sparticuz/chromium が入り、`executablePath()` が展開した Chromium（`/tmp/chromium`）で画面を動かせ、E2E も手元で先に試せる。文字の幅は CI より狭く、折り返しの具合が違うことがある。`playwright.config.ts` を読み込んで `launchOptions.executablePath` だけを足した設定を、作業の場所の外に置いて使う。日本語の字形は apt の `fonts-noto-cjk`。CSV の書き出しのある試験（smoke、leave-overtime-closing、monthly-operation）は、ダウンロードの名前が「download」になり手元では落ちる
 - **PRの本文**：短いメモを書いて `pnpm run pr:open メモ` で出し、レビューが「問題なし」になったら `pnpm run pr:land 番号` で入れる（[進め方](process.md)）。作ったセッションの行は自分で書き直す
 - **レビュー**：レビューの役（別のセッション）に、PRの番号と、何を直したかを送る
 - **マージ**：`pnpm run pr:land 番号`。レビューの記録の「問題なし」が今の head にあり、止めるレビューが無く、「PRの記録」の最新の実行と必須の確かめが通った時だけ、squash でマージする

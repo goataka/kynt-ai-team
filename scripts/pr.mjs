@@ -16,6 +16,7 @@ import {
   sentAtOf,
 } from "./check-pr-record.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
+import { installedLeftovers } from "./parts-install.mjs";
 import { currentRepo, localScript, ownScript } from "./repo.mjs";
 import { gitIn, squashHeads, whyNotTake } from "./take-changes.mjs";
 import { isMain } from "./is-main.mjs";
@@ -334,6 +335,13 @@ function open(noteFile) {
     !hasRecord(read(workLog), fields.get("記録"));
   // 秘密と個人情報の確かめを含む。push すると取り消せないので、変わったファイルの有無によらず、必ず push の前に動かす
   const checkHere = () => {
+    // 判定を通っていない部品で確かめたものを出さない（kynt-ai の D-088）
+    fail(
+      installedLeftovers().map(
+        (part) =>
+          `ロックファイルに無い部品（${part}）が作業場所にあります。kynt-ai-team の scripts/parts-install.mjs で入れ直します`,
+      ),
+    );
     check("lint", "pnpm", ["-s", "run", "lint"]);
     check("型の確かめ", "pnpm", ["-s", "run", "--if-present", "typecheck"]);
   };

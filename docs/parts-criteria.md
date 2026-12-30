@@ -44,10 +44,14 @@
 
 1. 台帳に、公式のリポジトリ、7、10、11 の根拠、判定した日を書く。kynt-ai で使うものは kynt-ai の `docs/parts/ledger.json`、このリポジトリで使うものは[ここの台帳](parts/ledger.json)
 2. ロックファイルだけを作る（`pnpm add --lockfile-only`）。まだ入れない
-3. PRを出し、自動の判定が「すべて満たす」になるのを待つ。なってから、作業場所に入れる（`pnpm install --frozen-lockfile`）。main から作ったばかりのブランチでも、外すと決めた部品がまだ残っていれば、外すPRが入るまで入れない
+3. PRを出し、自動の判定が「すべて満たす」になるのを待つ。なってから、作業場所に入れる。入れる時は必ず [parts-install.mjs](../scripts/parts-install.mjs) を使う（下の「作業場所への入れ方」）
 4. レビューの役が、台帳の根拠を確かめる。「問題なし」の後に main に入れる
 
-- **作業場所だけの部品**：[workspace-tools](../workspace-tools/package.json) に足し、同じ手順を通す。ここに無いものは、作業場所にも入れない。使う時は `pnpm --dir workspace-tools install --frozen-lockfile`
+- **作業場所への入れ方**：入れるリポジトリの中で、`node /home/claude/kynt-ai-team/scripts/parts-install.mjs` を動かす。`pnpm install` を直に使わない
+  - main で判定を済ませた部品だけの時か、増えた部品がそのコミットの CI の判定を通った時だけ入れる。台帳の無い古い版からは入れない
+  - 入れた後に、ロックファイルに無い部品が残っていれば、置き場所を作り直す。`pnpm run pr:open` も、残っていれば止まる
+  - 外すと決めた部品がまだ main にある間は、外すPRが入るまで、main から作ったブランチに入れない。これは機械では分からないので、開発の役が守る
+- **作業場所だけの部品**：[workspace-tools](../workspace-tools/package.json) に足し、同じ手順を通す。ここに無いものは、作業場所にも入れない。使う時は、下の入れ方に `workspace-tools` を付ける
 - **npm の外の道具**：台帳の `binaries` に、版、URL、sha256 と一緒に書く
 - **版の更新**：1から11を新しい版で判定し直す。台帳の根拠が変わる時は直す。Dependabot のPRも同じ
 - **基準を満たさない時**：使わない。別の部品に替えるか、自分で作る。基準を緩めて通さない
