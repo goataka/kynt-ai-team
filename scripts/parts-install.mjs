@@ -91,6 +91,25 @@ const run = (command, args, options = {}) =>
     ...options,
   });
 
+/** GitHub の上で、そのコミットの CI の check が通ったか。まだ push していないコミットは GitHub に無く、判定も受けていないので、通っていないと数える */
+export function checkPassed(
+  repo,
+  commit,
+  read = (path) =>
+    run("gh", ["api", path], { stdio: ["ignore", "pipe", "ignore"] }),
+) {
+  try {
+    const { check_runs: runs } = JSON.parse(
+      read(
+        `repos/goataka/${repo}/commits/${commit}/check-runs?check_name=check&per_page=1`,
+      ),
+    );
+    return runs[0]?.conclusion === "success";
+  } catch {
+    return false;
+  }
+}
+
 function problemsHere() {
   const git = (...args) => run("git", args).trim();
   const repo = /goataka\/(kynt-ai(?:-team)?)(?:\.git)?$/.exec(
@@ -111,13 +130,6 @@ function problemsHere() {
   } catch {
     git("fetch", "-q", "origin", commit);
   }
-  const head = git("rev-parse", "HEAD");
-  const runs = JSON.parse(
-    run("gh", [
-      "api",
-      `repos/goataka/${repo}/commits/${head}/check-runs?check_name=check&per_page=1`,
-    ]),
-  ).check_runs;
   const files = [...lockfiles, ledgerPath].filter((f) => existsSync(f));
   return installProblems({
     now: readParts(),
@@ -131,7 +143,7 @@ function problemsHere() {
     changed: git("diff", "--name-only", "HEAD", "--", ...files)
       .split("\n")
       .filter(Boolean),
-    checked: runs[0]?.conclusion === "success",
+    checked: checkPassed(repo, git("rev-parse", "HEAD")),
   });
 }
 
