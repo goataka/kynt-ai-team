@@ -465,7 +465,14 @@ export function open(noteFile) {
       "origin/main",
     ]);
     if (needsScriptTests(files.split("\n")))
-      check("scripts の試験", "npx", ["vitest", "run", "scripts"]);
+      // npx は、判定していない版を取ってこない形で動かす（kynt-ai の D-093）
+      check("scripts の試験", "npx", [
+        "--no",
+        "--",
+        "vitest",
+        "run",
+        "scripts",
+      ]);
   };
   const bodyFile = join(tmpdir(), `pr-body-${name}.md`);
   // 本文の欠けに、コミットした後で気づくと、直しのたびにコミットが増え、着手の知らせも遅れになる。コミットの前と後の両方で確かめる
