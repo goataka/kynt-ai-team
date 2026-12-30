@@ -25,6 +25,7 @@ import {
   minutesOf,
   timesAheadInText,
 } from "./check-record-times.mjs";
+import { allPages } from "./all-pages.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import {
   installedLeftovers,
@@ -589,7 +590,7 @@ export function open(noteFile) {
   );
   const setupChanged = setupFilesIn(
     repo,
-    gh(`repos/${repo}/pulls/${number}/files?per_page=100`),
+    allPages(gh, `repos/${repo}/pulls/${number}/files`),
   );
   if (setupChanged.length > 0)
     console.log(
@@ -606,7 +607,7 @@ function land(number) {
     pull = gh(path);
   }
   const readReviews = () => {
-    const reviews = gh(`${path}/reviews?per_page=100`);
+    const reviews = allPages(gh, `${path}/reviews`);
     const since = new Date(lastReview(reviews)?.at ?? 0).toISOString();
     return {
       reviews,
@@ -616,7 +617,7 @@ function land(number) {
     };
   };
   const { reviews, comments } = readReviews();
-  const setupChanged = setupFilesIn(repo, gh(`${path}/files?per_page=100`));
+  const setupChanged = setupFilesIn(repo, allPages(gh, `${path}/files`));
   fail(landProblems({ pull, reviews, comments, setupChanged }));
   const body = withReviewStep(pull.body, lastReview(reviews));
   const rewritten = body !== pull.body.replaceAll("\r", "");
