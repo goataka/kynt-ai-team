@@ -18,7 +18,12 @@ import {
   startRun,
 } from "./check-pr-record.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
-import { installedLeftovers, judgedCommit } from "./parts-install.mjs";
+import {
+  installedLeftovers,
+  judgedCommit,
+  oldPartsUsable,
+} from "./parts-install.mjs";
+import { readParts } from "./parts.mjs";
 import { currentRepo, localScript, ownScript } from "./repo.mjs";
 import { gitIn, squashHeads, whyNotTake } from "./take-changes.mjs";
 import { isMain } from "./is-main.mjs";
@@ -360,11 +365,19 @@ function open(noteFile) {
   let judgedLock;
   if (installedLeftovers().length > 0) {
     const commit = judgedCommit(repo.split("/")[1]);
+    const { usable, gone } = oldPartsUsable({
+      now: readParts(),
+      judged: readParts(commit),
+    });
     const lockAt = (path) => run("git", ["show", `${commit}:${path}`]);
-    if (installedLeftovers(["."], lockAt).length === 0) {
+    if (usable && installedLeftovers(["."], lockAt).length === 0) {
       judgedLock = lockAt;
       console.log(
-        "作業場所の部品は、main で判定を済ませた前の版です。その部品で確かめて出します。CI の判定が通ったら、scripts/parts-install.mjs で入れ直します",
+        `作業場所の部品は、main で判定を済ませた前の版です。その部品で確かめて出します。CI の判定が通ったら、scripts/parts-install.mjs で入れ直します${
+          gone.length > 0
+            ? `\nこのPRで無くなる部品も、入れ直すまで作業場所に残っています：${gone.join("、")}`
+            : ""
+        }`,
       );
       // false は、足りない部品を入れずに、そのまま動かす（pnpm 12）。判定を通していない部品は入らない
       process.env.pnpm_config_verify_deps_before_run = "false";

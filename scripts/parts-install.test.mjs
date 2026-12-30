@@ -6,6 +6,7 @@ import {
   installedLeftovers,
   installProblems,
   leftovers,
+  oldPartsUsable,
 } from "./parts-install.mjs";
 
 const part = (name, version = "1.0.0", more = {}) => ({
@@ -129,4 +130,29 @@ it("版を上げるPRの初めの push では、判定を済ませた前の版�
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+
+describe("前の版の部品のまま、版を上げるPRを出してよいか", () => {
+  const old = lock(part("a"), part("b"));
+  const may = (now, judged = old) => oldPartsUsable({ now, judged }).usable;
+
+  it("新しい版がある時だけ使える", () => {
+    expect(may(lock(part("a", "2.0.0"), part("b")))).toBe(true);
+    expect(may(old)).toBe(false);
+  });
+
+  it("部品を外すPRでは使えず、残っていれば今までどおり止まる（kynt-ai の D-088）", () => {
+    expect(may(lock(part("a")))).toBe(false);
+    // 版を上げるのと一緒に外す時も同じ
+    expect(may(lock(part("a", "2.0.0")))).toBe(false);
+  });
+
+  it("上げた部品が使わなくなった部品は、名前を出す", () => {
+    const judged = { ...old, direct: new Map([["a", new Set(["1.0.0"])]]) };
+    const now = lock(part("a", "2.0.0"));
+    expect(oldPartsUsable({ now, judged })).toEqual({
+      usable: true,
+      gone: ["b"],
+    });
+  });
 });

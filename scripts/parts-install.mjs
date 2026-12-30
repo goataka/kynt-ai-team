@@ -137,6 +137,18 @@ export function judgedCommit(repo) {
   return commit;
 }
 
+/**
+ * 版を上げるPRの初めの push で、判定を済ませた前の版の部品のまま確かめてよいか
+ * 使えるのは、まだ入れられない新しい版がある時だけ。外すだけのPRは、CI を待たずに入れ直せるので、残っていれば止める
+ * 直に選んだ部品を外すPRにも使わない。基準を満たさないので外す部品が、動いたままになる（kynt-ai の D-088）。「報告を済ませた」は「すべて満たした」ではない
+ * gone は、版が替わるのでなく、名前ごと無くなる部品
+ */
+export function oldPartsUsable({ now, judged }) {
+  const { added, removed } = changedParts(judged.parts, now.parts);
+  const dropped = [...judged.direct.keys()].filter((n) => !now.direct.has(n));
+  return { usable: added.length > 0 && dropped.length === 0, gone: removed };
+}
+
 function problemsHere() {
   const git = (...args) => run("git", args).trim();
   const repo = /goataka\/(kynt-ai(?:-team)?)(?:\.git)?$/.exec(
