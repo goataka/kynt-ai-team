@@ -1,4 +1,12 @@
-import { checkPassed, installProblems, leftovers } from "./parts-install.mjs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  checkPassed,
+  installedLeftovers,
+  installProblems,
+  leftovers,
+} from "./parts-install.mjs";
 
 const part = (name, version = "1.0.0", more = {}) => ({
   name,
@@ -102,4 +110,23 @@ it("CI の結果は、通った時だけ通ったと数え、push していな�
       throw new Error("No commit found for SHA (HTTP 422)");
     }),
   ).toBe(false);
+});
+
+it("版を上げるPRの初めの push では、判定を済ませた前の版だけを、残り物と数えない", () => {
+  const lockOf = (id) =>
+    `lockfileVersion: '9.0'\n\npackages:\n\n  ${id}:\n    resolution: {integrity: sha512-x==}\n`;
+  const dir = mkdtempSync(join(tmpdir(), "parts-"));
+  try {
+    writeFileSync(join(dir, "pnpm-lock.yaml"), lockOf("a@2.0.0"));
+    const store = join(dir, "node_modules", ".pnpm");
+    mkdirSync(join(store, "a@1.0.0"), { recursive: true });
+    const judged = () => lockOf("a@1.0.0");
+    expect(installedLeftovers([dir])).toEqual(["a@1.0.0"]);
+    expect(installedLeftovers([dir], judged)).toEqual([]);
+    // 判定を済ませた版にも無い部品（kynt-ai の D-088）は、今までどおり見つける
+    mkdirSync(join(store, "bad@1.0.0"));
+    expect(installedLeftovers([dir], judged)).toEqual(["bad@1.0.0"]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
