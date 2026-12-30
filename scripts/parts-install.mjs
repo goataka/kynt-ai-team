@@ -184,7 +184,11 @@ if (isMain(import.meta.url)) {
     stop(["場所は、何も書かないか workspace-tools のどちらかです"]);
   if (!args.includes("--check")) {
     const problems = problemsHere();
-    if (problems.length > 0) stop(problems);
+    if (problems.length > 0)
+      stop([
+        ...problems,
+        "main に入れたばかりの部品なのに「まだ判定の無い部品」と出る時は、判定済みの記録が古い（kynt-ai-team は3時間ごと）。kynt-ai のワークフロー「部品の報告」を手で動かしてから、もう一度動かします。守りの設定を手で外して進めません",
+      ]);
     const install = () =>
       run(
         "pnpm",

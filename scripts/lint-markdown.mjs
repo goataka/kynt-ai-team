@@ -59,6 +59,12 @@ async function main() {
     args.filter((arg) => arg !== "--fix"),
     listed,
   );
+  // 場所や探し方を誤って1つも調べなかった時に、成功に見せない。コミットの前の確かめは、CLAUDE.md だけを渡すことがある
+  if (files.length === 0 && !fix) {
+    console.error("調べる文書がありません");
+    process.exitCode = 1;
+    return;
+  }
   const library = await loadMarkdownlint();
   const config = parseSettings(readFileSync(".markdownlint.jsonc", "utf8"));
   let failed = 0;

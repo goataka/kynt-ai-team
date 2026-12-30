@@ -9,6 +9,7 @@ import {
   lastRecordRun,
   noteProblems,
   pullsToTake,
+  withGuard,
   withReviewStep,
 } from "./pr.mjs";
 
@@ -178,6 +179,20 @@ it("同じ文の記録があるかを見る。本文だけを直した時に、�
   expect(hasRecord(log, "直した")).toBe(true);
   expect(hasRecord(log, "本文の誤りを直した")).toBe(false);
   expect(hasRecord("", "直した")).toBe(false);
+});
+
+describe("部品がロックファイルと違う時に止まる守り", () => {
+  it("手で外す設定を付けて動かしても、環境から消す", () => {
+    expect(
+      withGuard({
+        PATH: "/bin",
+        pnpm_config_verify_deps_before_run: "false",
+        npm_config_verify_deps_before_run: "false",
+        PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn",
+        npm_config_user_agent: "pnpm",
+      }),
+    ).toEqual({ PATH: "/bin", npm_config_user_agent: "pnpm" });
+  });
 });
 
 describe("メモの「枝」", () => {

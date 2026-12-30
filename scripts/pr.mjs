@@ -334,7 +334,20 @@ function takeRoutine(task) {
   );
 }
 
+/**
+ * 作業場所の部品がロックファイルと違う時に pnpm が止まる守りを外す設定を、環境から消す
+ * 手で付けて動かすと、違う部品で確かめたまま push できてしまう（2026-12-30、#25 で2回起きた）。外してよいのは、下の判定が通った時だけ
+ * pnpm run も、子の動きに同じ設定を付けるので、付いていること自体は責めずに、いつも消す
+ */
+export function withGuard(env) {
+  for (const name of Object.keys(env))
+    if (/^p?npm_config_verify[-_]deps[-_]before[-_]run$/i.test(name))
+      delete env[name];
+  return env;
+}
+
 function open(noteFile) {
+  withGuard(process.env);
   const { fields } = parseNote(readFileSync(noteFile, "utf8"));
   const wanted = fields.get("枝");
   const plan = branchPlan({
