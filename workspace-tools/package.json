@@ -1,0 +1,9 @@
+{
+  "name": "kynt-ai-workspace-tools",
+  "private": true,
+  "description": "どのリポジトリの一覧にも載らない、AIの作業場所だけで使う部品。ここに足して判定を通してから入れる（docs/parts-criteria.md）",
+  "packageManager": "pnpm@12.27.0",
+  "devDependencies": {
+    "@sparticuz/chromium": "158.0.1"
+  }
+}

@@ -30,6 +30,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # 入れる前に判定する。基準を満たさない部品は、CI でも入れない
+      - name: 使ってよい部品かを、増えた分だけ判定する（docs/parts-criteria.md）
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          base=(--base "$BASE_SHA")
+          # 基準か判定のしかたを変えた時は、すべての部品を判定し直す
+          if ! git diff --quiet "$BASE_SHA" -- docs/parts-criteria.md scripts/parts.mjs; then base=(); fi
+          node scripts/parts.mjs check "${base[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - run: pnpm install --frozen-lockfile
       - name: 書式、秘密、個人情報らしい文字列、リンク
         run: pnpm run lint

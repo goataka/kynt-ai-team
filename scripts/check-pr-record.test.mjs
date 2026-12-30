@@ -215,6 +215,8 @@ describe("PRの記録の欠け", () => {
         !name.endsWith(".test.mjs"),
       ]);
     expect(isSetup("docs/records/decisions-origin.sha256")).toBe(true);
+    expect(isSetup("docs/parts-criteria.md")).toBe(true);
+    expect(isSetup("workspace-tools/package.json")).toBe(true);
     // 確かめの中身を決める設定。根元に置いた設定が増えた時に、数え忘れない
     const notSetup = new Set([
       ".gitattributes",

@@ -10,6 +10,13 @@ updates:
       minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
+  # AIの作業場所だけの部品（docs/parts-criteria.md）
+  - package-ecosystem: npm
+    directory: /workspace-tools
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: /
     schedule:
