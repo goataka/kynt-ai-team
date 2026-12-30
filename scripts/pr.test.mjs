@@ -8,7 +8,9 @@ import {
   landProblems,
   lastRecordRun,
   noteProblems,
+  open,
   pullsToTake,
+  setupFilesIn,
   withGuard,
   withReviewStep,
 } from "./pr.mjs";
@@ -193,6 +195,12 @@ describe("部品がロックファイルと違う時に止まる守り", () => {
       }),
     ).toEqual({ PATH: "/bin", npm_config_user_agent: "pnpm" });
   });
+
+  it("PRを出す時は、ほかの何よりも先に消す", () => {
+    expect(open.toString()).toMatch(
+      /^function open\(noteFile\) \{\s*withGuard\(process\.env\);/,
+    );
+  });
 });
 
 describe("メモの「枝」", () => {
@@ -234,6 +242,31 @@ describe("マージの前の確かめ", () => {
     ],
   ])("%s時は止まる", (_, reviews, message) => {
     expect(landProblems({ pull, reviews }).join()).toContain(message);
+  });
+
+  it("確かめの仕組みを変えたPRは、レビューの記録にその行が無ければ、下書きを外す前に止まる", () => {
+    const files = [
+      { filename: "scripts/check-limits.mjs", patch: "+a" },
+      { filename: "docs/a.md", patch: "+a" },
+    ];
+    const setupChanged = setupFilesIn("goataka/kynt-ai", files);
+    expect(setupChanged).toEqual(["scripts/check-limits.mjs"]);
+    const ok = review("問題なし");
+    const found = (body) =>
+      landProblems({ pull, reviews: [{ ...ok, body }], setupChanged }).join();
+    expect(found(ok.body)).toContain("- 確かめの変更：緩んでいない");
+    // 前の記録にだけ行があっても、最後の記録に無ければ止まる
+    const withLine = `${ok.body}\n- 確かめの変更：緩んでいない`;
+    expect(found(withLine)).toBe("");
+    expect(
+      landProblems({
+        pull,
+        reviews: [{ ...ok, body: withLine }, ok],
+        setupChanged,
+      }).join(),
+    ).toContain("- 確かめの変更：緩んでいない");
+    // 変えていないPRには求めない
+    expect(landProblems({ pull, reviews: [ok] })).toEqual([]);
   });
 
   it("main と重なっている時は、確かめを待たずに止まる", () => {
