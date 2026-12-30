@@ -1,4 +1,4 @@
-import { installProblems, leftovers } from "./parts-install.mjs";
+import { checkPassed, installProblems, leftovers } from "./parts-install.mjs";
 
 const part = (name, version = "1.0.0", more = {}) => ({
   name,
@@ -87,4 +87,19 @@ it("ロックファイルに無い部品が、部品の置き場所に残って�
       parts,
     ),
   ).toEqual(["@tktco/node-actionlint@1.6.0", "vite@8.4.4"]);
+});
+
+it("CI の結果は、通った時だけ通ったと数え、push していないコミットや読めない時は通っていないと数える", () => {
+  const passed = (read) => checkPassed("kynt-ai", "a".repeat(40), read);
+  const runs = (...conclusions) =>
+    JSON.stringify({ check_runs: conclusions.map((c) => ({ conclusion: c })) });
+  expect(passed(() => runs("success"))).toBe(true);
+  expect(passed(() => runs("failure"))).toBe(false);
+  expect(passed(() => runs(null))).toBe(false);
+  expect(passed(() => runs())).toBe(false);
+  expect(
+    passed(() => {
+      throw new Error("No commit found for SHA (HTTP 422)");
+    }),
+  ).toBe(false);
 });
