@@ -366,7 +366,9 @@ export function reportText({
     `- **結果**：${bad.length === 0 ? "すべて満たす" : `${bad.length}件が満たさないか、確かめられない`}`,
     ...(fresh.length > 0
       ? [`- **新しく加わった部品**：${fresh.length}件（${listed(fresh)}）`]
-      : ["- **新しく加わった部品**：無い（版の更新だけ）"]),
+      : [
+          `- **新しく加わった部品**：無い${direct.length + others.length > 0 ? "（版の更新だけ）" : ""}`,
+        ]),
     `- **判定したうち、直に選んだ部品**：${direct.length}件${direct.length > 0 ? `（${direct.map((p) => p.id).join("、")}）` : ""}`,
     `- **判定したうち、それが使う部品**：${others.length}件`,
     ...(removed.length > 0

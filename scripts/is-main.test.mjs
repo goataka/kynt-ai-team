@@ -38,6 +38,12 @@ describe("node_modules のリンクから動かす時", () => {
     expect(isMain(import.meta.url, resolve("scripts/is-main.mjs"))).toBe(false);
   });
 
+  it("自分と同じ名前のコマンドの場所を読めない時は、成功にせず落ちる", () => {
+    expect(() => isMain(import.meta.url, "/無い/is-main.test.mjs")).toThrow(
+      /ENOENT/,
+    );
+  });
+
   it("どのスクリプトも、書いたままの場所では比べない", () => {
     for (const name of readdirSync("scripts").filter((f) =>
       /(?<!\.test)\.mjs$/.test(f),
