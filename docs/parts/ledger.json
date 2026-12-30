@@ -17,14 +17,6 @@
       "judgedOn": "2026-12-30"
     },
     {
-      "name": "markdownlint-cli",
-      "source": "https://github.com/igorshubovych/markdownlint-cli",
-      "purpose": "文書の書式の誤りを機械で見つける。決まりが多く、自分で作ると保守の手間が大きい",
-      "sends": "無し。2026-12-30 に 0.50.1 と、それが使う部品のコードを、送信と計測の言葉で検索して確かめた（実行ファイルの形の部品は、中を読めないので除く）",
-      "cost": "無料。登録も契約も要らない",
-      "judgedOn": "2026-12-30"
-    },
-    {
       "name": "pnpm",
       "source": "https://github.com/pnpm/pnpm",
       "purpose": "部品を、ロックファイルに固定した版と改ざんを見つける値のとおりに入れる。公開から7日の待ちと、入れる時のスクリプトを動かさないことを、設定だけで守れる",

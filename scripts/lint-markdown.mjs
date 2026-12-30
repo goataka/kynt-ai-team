@@ -1,7 +1,7 @@
 // 文書（Markdown）の書式を調べる。決まりは markdownlint、設定は .markdownlint.jsonc
 // 使い方：node scripts/lint-markdown.mjs（リポジトリの文書すべて）
 //         node scripts/lint-markdown.mjs --fix ファイル…（自動で直せる所を直し、残りを出す）
-// markdownlint-cli を使わないわけ：調べるファイルを選ぶだけのために、15個の部品が付いてきて、その1つに脆弱性が知らされた（GHSA-p9q2-3w37-w9wr）。選ぶのは git に任せる
+// markdownlint-cli を使わないわけ：調べるファイルを選ぶだけのために、20個の部品が付いてきて、その1つに脆弱性が知らされた（GHSA-p9q2-3w37-w9wr）。選ぶのは git に任せる
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
