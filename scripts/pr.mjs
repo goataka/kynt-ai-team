@@ -67,12 +67,12 @@ export const hasRecord = (workLog, record) => workLog.includes(`：${record}\n`)
 
 /**
  * メモに足りない欄。logs は、記録の行を足す前の { work, usage } の中身
- * time は、今の日本の時刻（HH:MM）。見積もりで書いた、先の時刻を止める
+ * date と time は、今の日本の日付（YYYY-MM-DD）と時刻（HH:MM）。見積もりで書いた、先の時刻を止める
  * firstCommitAt は、このブランチの最初のコミットの時刻（まだ無ければ、これからコミットする今）。startRunOf は、知らせの実行を読む関数
  */
 export function noteProblems(
   fields,
-  { work, usage, files = [], firstCommitAt, startRunOf, time } = {},
+  { work, usage, files = [], firstCommitAt, startRunOf, date, time } = {},
 ) {
   const found = ["題名", "種類", "セッション", "記録", "作業", "回数"]
     .filter((name) => !fields.get(name))
@@ -88,15 +88,23 @@ export function noteProblems(
   if (fields.get("記録") && hasRecord(work ?? "", fields.get("記録")))
     found.push("メモの「記録：」が前と同じです。今回したことに書き換えます");
   if (time) {
-    const ahead = timesAheadInText(fields.get("記録") ?? "", time);
+    const ahead = timesAheadInText(fields.get("記録") ?? "", time, date);
     if (ahead.length > 0)
       found.push(
-        `メモの「記録：」に、今（${time}）より先の時刻があります（${ahead.join("、")}）。コミットや GitHub の記録から取り直します。ほかの日の時刻なら、前に日付を付けます。これからのことなら「予定」と書きます`,
+        `メモの「記録：」に、今（${time}）より先の時刻があります（${ahead.join("、")}）。コミットや GitHub の記録から取り直します。ほかの日の時刻なら、前にその日付を付けます。これからのことなら「予定」と書きます。勤務の時間の例は「9時から18時」のように書きます`,
       );
     for (const name of ["開始", "着手"]) {
-      const start = /^\d{1,2}:\d{2}/.exec(fields.get(name) ?? "")?.[0];
+      if (!fields.get(name)) continue;
+      // 使用量の記録には、初めの5文字を時刻として入れる。形が違うと、比べられずに今の時刻に置き換わる
+      const start = /^(?:[01]\d|2[0-3]):[0-5]\d/.exec(fields.get(name))?.[0];
+      if (!start) {
+        found.push(
+          `メモの「${name}：${fields.get(name)}」は、2桁ずつの時刻（09:05 の形）で始めます`,
+        );
+        continue;
+      }
       // 日をまたいだ作業（23:50 に始めて 0:10 に出す）は、半日より先になる
-      const lead = start ? minutesOf(start) - minutesOf(time) : 0;
+      const lead = minutesOf(start) - minutesOf(time);
       if (lead > allowanceMinutes && lead < 12 * 60)
         found.push(
           `メモの「${name}：${start}」が、今（${time}）より先です。始めた時刻を確かめて書きます`,
@@ -486,6 +494,7 @@ export function open(noteFile) {
             .split("\n")
             .find(Boolean) ?? new Date().toISOString(),
         startRunOf: (id) => startRun(gh, repo, id),
+        date,
         time,
       }),
     );
