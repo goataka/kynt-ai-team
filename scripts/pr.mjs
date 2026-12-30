@@ -14,6 +14,8 @@ import {
   needsStartReport,
   parseReview,
   sentAtOf,
+  startReportProblem,
+  startRun,
 } from "./check-pr-record.mjs";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { installedLeftovers } from "./parts-install.mjs";
@@ -50,8 +52,14 @@ export function addUsageRow(
 /** 作業記録の追記に、その文の行がもうあるか */
 export const hasRecord = (workLog, record) => workLog.includes(`：${record}\n`);
 
-/** メモに足りない欄。logs は、記録の行を足す前の { work, usage } の中身 */
-export function noteProblems(fields, { work, usage, files = [] } = {}) {
+/**
+ * メモに足りない欄。logs は、記録の行を足す前の { work, usage } の中身
+ * firstCommitAt は、このブランチの最初のコミットの時刻（まだ無ければ、これからコミットする今）。startRunOf は、知らせの実行を読む関数
+ */
+export function noteProblems(
+  fields,
+  { work, usage, files = [], firstCommitAt, startRunOf } = {},
+) {
   const found = ["題名", "種類", "セッション", "記録", "作業", "回数"]
     .filter((name) => !fields.get(name))
     .map((name) => `メモに「${name}：」がありません`);
@@ -67,10 +75,19 @@ export function noteProblems(fields, { work, usage, files = [] } = {}) {
     found.push("メモの「記録：」が前と同じです。今回したことに書き換えます");
   // 本文の確かめはコミットの後なので、忘れに気づいた時には、知らせが最初のコミットより遅れている（kynt-ai の #657）
   const kinds = (fields.get("種類") ?? "").split(/[、,]\s*/);
-  if (needsStartReport(kinds, files) && !fields.get("S13"))
-    found.push(
-      "メモに「S13：」がありません。コミットの前に pnpm run pr:start で着手を知らせ、出てきた行を書きます",
-    );
+  if (needsStartReport(kinds, files)) {
+    const start =
+      "コミットの前に pnpm run pr:start で着手を知らせ、出てきた行を書きます";
+    if (!fields.get("S13")) found.push(`メモに「S13：」がありません。${start}`);
+    else {
+      // 欄があっても、通らない中身（「対象外」、最初のコミットより遅い知らせ）なら、ここで止める（kynt-ai の D-088）
+      const problem = startReportProblem(fields.get("S13"), {
+        firstCommitAt,
+        startRunOf,
+      });
+      if (problem) found.push(`メモの ${problem}。${start}`);
+    }
+  }
   return found;
 }
 
@@ -345,6 +362,25 @@ function open(noteFile) {
     check("lint", "pnpm", ["-s", "run", "lint"]);
     check("型の確かめ", "pnpm", ["-s", "run", "--if-present", "typecheck"]);
   };
+  const bodyFile = join(tmpdir(), `pr-body-${name}.md`);
+  // 本文の欠けに、コミットした後で気づくと、直しのたびにコミットが増え、着手の知らせも遅れになる。コミットの前と後の両方で確かめる
+  const bodyHere = (options) => {
+    writeFileSync(
+      bodyFile,
+      check(
+        "本文の組み立て",
+        "node",
+        [ownScript("build-pr-body"), noteFile],
+        options,
+      ),
+    );
+    check(
+      "本文の確かめ",
+      "node",
+      [ownScript("check-pr-body"), bodyFile],
+      options,
+    );
+  };
   if (!changed) checkHere();
   else {
     const files = run("git", [
@@ -357,6 +393,17 @@ function open(noteFile) {
         work: read(workLog),
         usage: read(usageLog),
         files,
+        firstCommitAt:
+          run("git", [
+            "log",
+            "--reverse",
+            "--no-merges",
+            "--format=%cI",
+            "origin/main..HEAD",
+          ])
+            .split("\n")
+            .find(Boolean) ?? new Date().toISOString(),
+        startRunOf: (id) => startRun(gh, repo, id),
       }),
     );
     // 一度 push したものは取り消せない。新しいファイルは、自分で git add したものだけを入れる
@@ -389,6 +436,14 @@ function open(noteFile) {
     );
     run("git", ["add", "-u"]);
     run("git", ["add", workLog, usageLog]);
+    // 足した行が残ると、やり直した時に「前と同じ」で止まるか、2行になる
+    const undo = () => {
+      run("git", ["reset", "-q", "--", workLog, usageLog]);
+      for (const [path, text] of before)
+        if (text) writeFileSync(path, text);
+        else rmSync(path, { force: true });
+    };
+    bodyHere({ undo });
     const trailer = process.env.KYNT_COMMIT_TRAILER;
     const title = fields.get("コミット") ?? fields.get("題名");
     // 書式は、コミットの前の仕組み（lint-staged）が直してからコミットに入れる
@@ -396,15 +451,7 @@ function open(noteFile) {
       "コミットの前の確かめ",
       "git",
       ["commit", "-qm", trailer ? `${title}\n\n${trailer}` : title],
-      {
-        // 足した行が残ると、やり直した時に「前と同じ」で止まるか、2行になる
-        undo: () => {
-          run("git", ["reset", "-q", "--", workLog, usageLog]);
-          for (const [path, text] of before)
-            if (text) writeFileSync(path, text);
-            else rmSync(path, { force: true });
-        },
-      },
+      { undo },
     );
   }
   // リリースノートの追記の確かめは、製品のリポジトリだけにある
@@ -413,12 +460,7 @@ function open(noteFile) {
   const base = run("git", ["merge-base", "origin/main", "HEAD"]);
   for (const script of ["check-append-only", "check-record-times"])
     check(script, "node", [ownScript(script), base]);
-  const bodyFile = join(tmpdir(), `pr-body-${name}.md`);
-  writeFileSync(
-    bodyFile,
-    check("本文の組み立て", "node", [ownScript("build-pr-body"), noteFile]),
-  );
-  check("本文の確かめ", "node", [ownScript("check-pr-body"), bodyFile]);
+  bodyHere();
   check("push", "git", ["push", "-qu", "origin", branch]);
   const [owner] = repo.split("/");
   const [pull] = gh(
