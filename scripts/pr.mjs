@@ -716,11 +716,38 @@ export function startInputs(args) {
   };
 }
 
+/**
+ * 番号だけの着手の知らせを、送れない時の理由。知らせは main にある候補の表から文を作る
+ * 表の行を同じPRで足している間は、main にまだ無いので、送ると実行が落ち、状況の要約に「送れなかった」と残る（kynt-ai の D-100）
+ */
+export function startNumberProblem(number, priorities) {
+  if (!number) return undefined;
+  const known = priorities
+    .split("\n")
+    .some((line) => line.startsWith(`| ${number} |`));
+  return known
+    ? undefined
+    : `着手の知らせは、送っていません。${number} の行は、まだ main の候補の表にありません。何を直すか、だれの困りごとか、理由の3つで知らせます`;
+}
+
+/** main にある、機能の候補の表 */
+const mainPriorities = () =>
+  run("gh", [
+    "api",
+    "-H",
+    "Accept: application/vnd.github.raw+json",
+    `repos/${repo}/contents/docs/requirements/feature-priority.md?ref=main`,
+  ]);
+
 /** 着手を知らせる。Slack への知らせのワークフローを動かし、S13 に書く実行の番号を出す。最初のコミットの前に使う */
 function start(args) {
   const { problems, inputs } = startInputs(args);
   fail(problems);
   const [first] = args;
+  const problem = inputs.number
+    ? startNumberProblem(inputs.number, mainPriorities())
+    : undefined;
+  if (problem) fail([problem]);
   const since = Date.now() - 5000;
   run("gh", [
     "api",
