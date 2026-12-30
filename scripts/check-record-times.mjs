@@ -3,6 +3,7 @@
 // 比べる時刻は、その行を足したコミットの時刻（git blame で調べる）。2つ目の引数にコミットを渡すと、そのコミットの上で調べる（CI ではPRの先頭のコミット。試しのマージのコミットは main が進むたびに新しくなるため）。足した行はそのコミットより前に書かれているため、時刻が2分を超えて先なら落とす
 // 前は PR の先頭のコミットの時刻と比べていたため、後のコミットで時刻が進むと、先に足した行の誤りを見逃した（版 0.6.0 の振り返りの RT-09）
 // 経緯は docs/records/defects.md の D-012
+// 作業記録は、文の中の時刻も見る（timesAheadInText）
 import { execFileSync } from "node:child_process";
 import { execMaxBuffer } from "./exec-buffer.mjs";
 import { kindOfChangeFile } from "./change-log.mjs";
@@ -57,6 +58,68 @@ export function futureWorkLogLines(before, after, now) {
       found.push({ line: i + 1, text });
   });
   return found;
+}
+
+/** HH:MM を、0時からの分にする */
+export const minutesOf = (time) => {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** 「。」で文に分ける。「」の中の「。」では切らない（人の言葉を引いた文の後ろにも、前に付けた日付が効くように） */
+function sentencesOf(text) {
+  const sentences = [""];
+  let depth = 0;
+  for (const letter of text) {
+    if (letter === "「") depth += 1;
+    if (letter === "」") depth = Math.max(0, depth - 1);
+    if (letter === "。" && depth === 0) sentences.push("");
+    else sentences[sentences.length - 1] += letter;
+  }
+  return sentences;
+}
+
+/** 日付（2026-12-29、12-29、12/29、12月29日）か、前の日を指す言葉か、時刻 */
+const dateOrTime =
+  /(?<md>(?:\d{4}-)?\d{1,2}-\d{1,2}(?=[ のにを、）]|$)|\d{1,2}\/\d{1,2}(?!\d)|\d{1,2}月\d{1,2}日)|(?<past>昨日|前の日|前日)|(?<![\d:])(?<time>(?:[01]?\d|2[0-3]):[0-5]\d)(?![\d:])/g;
+
+/**
+ * 文の中の時刻のうち、その文を書いた時刻（time、HH:MM）より先のもの。見積もりで書いた時刻を、記録に残さない
+ * date は、その行の日付（YYYY-MM-DD）。同じ文の中で、前にほかの日の日付がある時刻は見ない。その行と同じ日の日付なら見る
+ * これからのことは、同じ文に「予定」と書く。訂正の行は、誤った時刻を引くので見ない
+ * 根拠：18:56 の行に「19:02 の push」、19:00 の行に「19:09 にマージ」と書き、レビューで2回戻った（kynt-ai の #687、2026-12-30）
+ */
+export function timesAheadInText(text, time, date) {
+  if (/(?:^|：)訂正/.test(text)) return [];
+  const limit = minutesOf(time) + allowanceMinutes;
+  const today = date.slice(5).split("-").map(Number).join("-");
+  return sentencesOf(text).flatMap((sentence) => {
+    if (sentence.includes("予定")) return [];
+    let isOtherDay = false;
+    const found = [];
+    for (const { groups } of sentence.matchAll(dateOrTime)) {
+      if (groups.past) isOtherDay = true;
+      else if (groups.md)
+        isOtherDay =
+          groups.md.match(/\d+/g).slice(-2).map(Number).join("-") !== today;
+      else if (!isOtherDay && minutesOf(groups.time) > limit)
+        found.push(groups.time);
+    }
+    return found;
+  });
+}
+
+/** 作業記録の足した行のうち、文の中に、その行の時刻より先の時刻がある行 */
+export function aheadTextLines(before, after) {
+  const added = addedFlags(before, after);
+  let date;
+  return after.split(/\r?\n/).flatMap((text, i) => {
+    date = /^## (\d{4}-\d{2}-\d{2})/.exec(text)?.[1] ?? date;
+    const row = /^- (\d{1,2}:\d{2}) (.*)$/.exec(text);
+    if (!added[i] || !row || !date) return [];
+    const times = timesAheadInText(row[2], row[1], date);
+    return times.length > 0 ? [{ line: i + 1, text, times }] : [];
+  });
 }
 
 /** ミリ秒の時点の、日本時間の日付（YYYY-MM-DD） */
@@ -209,6 +272,22 @@ function main() {
     for (const p of headings)
       console.error(
         `- ${p.file}:${p.line}（${p.date} の見出しが要る） ${p.text.slice(0, 60)}`,
+      );
+    process.exit(1);
+  }
+  const ahead = workLogs.flatMap((file) =>
+    aheadTextLines(readAt(base, file), readAt(timeOf, file)).map((p) => ({
+      file,
+      ...p,
+    })),
+  );
+  if (ahead.length > 0) {
+    console.error(
+      "作業記録の文の中に、その行の時刻より先の時刻があります。コミットや GitHub の記録から取り直してください。ほかの日の時刻なら、前にその日付を付けます。これからのことなら「予定」と書きます。勤務の時間の例は「9時から18時」のように書きます",
+    );
+    for (const p of ahead)
+      console.error(
+        `- ${p.file}:${p.line}（${p.times.join("、")}） ${p.text.slice(0, 60)}`,
       );
     process.exit(1);
   }

@@ -94,6 +94,33 @@ describe("記録の行を足す", () => {
     expect(noteProblems(fields, logs)).toEqual([]);
   });
 
+  it("今より先の時刻を、記録の文と、始めた時刻に書いていれば止める（kynt-ai の #687）", () => {
+    const today = { date: "2026-12-30" };
+    const fields = new Map(
+      ["題名", "種類", "セッション", "作業"].map((k) => [k, "x"]),
+    )
+      .set("回数", "3")
+      .set("記録", "19:02 の push で落ちた")
+      .set("開始", "19:05");
+    expect(noteProblems(fields, { ...today, time: "18:56" })).toEqual([
+      expect.stringContaining("今（18:56）より先の時刻があります（19:02）"),
+      expect.stringContaining("「開始：19:05」が、今（18:56）より先です"),
+    ]);
+    fields.set("記録", "18:56 の push で落ちた").set("開始", "18:50");
+    expect(noteProblems(fields, { ...today, time: "18:56" })).toEqual([]);
+    // 形の違う時刻は、使用量の記録で今の時刻に置き換わるので、止める
+    for (const start of ["9:05", "約19:05", "2026-12-30 19:05"])
+      expect(
+        noteProblems(new Map(fields).set("開始", start), {
+          ...today,
+          time: "19:21",
+        }),
+      ).toEqual([expect.stringContaining("2桁ずつの時刻")]);
+    // 日をまたいだ作業
+    fields.set("記録", "指摘を直した").set("開始", "23:50");
+    expect(noteProblems(fields, { ...today, time: "00:10" })).toEqual([]);
+  });
+
   it("メモに足りない欄と、数字でない回数を挙げる", () => {
     const fields = new Map([
       ["題名", "a"],
