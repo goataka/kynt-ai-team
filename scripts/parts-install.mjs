@@ -158,6 +158,7 @@ export function stopNpxFetch(env = process.env) {
   execFileSync("npm", ["config", "set", "yes=false", "--location=user"], {
     env,
     stdio: ["ignore", "ignore", "inherit"],
+    maxBuffer: execMaxBuffer,
   });
 }
 
