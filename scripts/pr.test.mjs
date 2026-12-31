@@ -298,6 +298,23 @@ describe("番号だけの着手の知らせ", () => {
       startNumberProblem("新-9", priorities.replace("| 新-9 |", "| 新-90 |")),
     ).toBeTruthy();
   });
+
+  it("いちばん後ろの行が「内容」の列の無い表にある番号は、知らせを作れないので止める（kynt-ai の D-100）", () => {
+    const more = [
+      priorities,
+      "",
+      "| 要件 | 法令の根拠 | 利用者像と課題 |",
+      "| --- | --- | --- |",
+      "| K-08 | 労働基準法第109条 | 複数の人で同じデータを使う |",
+      "| 新-9 | なし | 人事・労務 |",
+    ].join("\n");
+    for (const number of ["K-08", "新-9"])
+      expect(startNumberProblem(number, more)).toContain("「内容」の列");
+    expect(startNumberProblem("新-97", more)).toBeUndefined();
+    expect(
+      startNumberProblem("新-97", priorities.replace("新-88 の続き", " ")),
+    ).toBeTruthy();
+  });
 });
 
 describe("メモの「枝」", () => {

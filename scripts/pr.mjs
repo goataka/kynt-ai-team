@@ -719,15 +719,27 @@ export function startInputs(args) {
 /**
  * 番号だけの着手の知らせを、送れない時の理由。知らせは main にある候補の表から文を作る
  * 表の行を同じPRで足している間は、main にまだ無いので、送ると実行が落ち、状況の要約に「送れなかった」と残る（kynt-ai の D-100）
+ * 知らせを作る側（kynt-ai の scripts/notice.mjs の candidateOf）と同じく、いちばん後ろの行と、その表の「内容」の列を見る。法令や課題だけの表の行からは、作れない
  */
 export function startNumberProblem(number, priorities) {
   if (!number) return undefined;
-  const known = priorities
-    .split("\n")
-    .some((line) => line.startsWith(`| ${number} |`));
-  return known
-    ? undefined
-    : `着手の知らせは、送っていません。${number} の行は、まだ main の候補の表にありません。何を直すか、だれの困りごとか、理由の3つで知らせます`;
+  const lines = priorities.split("\n");
+  const at = lines.findLastIndex((line) => line.startsWith(`| ${number} |`));
+  const cells = (line) =>
+    line
+      .split("|")
+      .slice(1, -1)
+      .map((cell) => cell.trim());
+  const header = lines
+    .slice(0, Math.max(at, 0))
+    .findLast((line) => line.startsWith("| 要件 |"));
+  if (at >= 0 && cells(lines[at])[cells(header ?? "").indexOf("内容")])
+    return undefined;
+  const why =
+    at < 0
+      ? "行は、まだ main の候補の表にありません"
+      : "行には、作るものを書いた「内容」の列がありません";
+  return `着手の知らせは、送っていません。${number} の${why}。何を直すか、だれの困りごとか、理由の3つで知らせます`;
 }
 
 /** main にある、機能の候補の表 */
